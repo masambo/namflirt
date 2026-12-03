@@ -152,7 +152,7 @@ export const members = query({
       .filter((profile) => !profile.isDemo && profile.status !== "deleted")
       .filter((profile) => {
         if (!search) return true;
-        return `${profile.displayName} ${profile.email ?? ""} ${profile.town ?? ""}`
+        return `${profile.displayName} ${profile.email ?? ""} ${profile.town ?? ""} ${profile.region ?? ""}`
           .toLowerCase()
           .includes(search);
       })
@@ -163,7 +163,6 @@ export const members = query({
         (profile) => !args.plan || args.plan === "all" || normalizePlan(profile.plan) === args.plan,
       )
       .toSorted((a, b) => b._creationTime - a._creationTime)
-      .slice(0, 200)
       .map((profile) => profileSummary(profile, reportCounts.get(String(profile._id)) ?? 0));
   },
 });
@@ -178,11 +177,15 @@ export const reports = query({
         .filter((report) => !status || status === "all" || report.status === status)
         .toSorted((a, b) => b.createdAt - a.createdAt)
         .slice(0, 200)
-        .map(async (report) => ({
-          ...report,
-          reporter: await reportMember(ctx, report.reporterProfileId),
-          reported: await reportMember(ctx, report.reportedProfileId),
-        })),
+        .map(async (report) => {
+          const post = report.postId ? await ctx.db.get(report.postId) : null;
+          return {
+            ...report,
+            reporter: await reportMember(ctx, report.reporterProfileId),
+            reported: await reportMember(ctx, report.reportedProfileId),
+            postRemoved: Boolean(post?.removedAt),
+          };
+        }),
     );
   },
 });
@@ -298,5 +301,17 @@ export const resolveReport = mutation({
     await ctx.db.patch(reportId, { status, resolvedAt: Date.now(), resolvedBy: admin.email });
     await audit(ctx, admin.userId, `report_${status}`, report.reportedProfileId, String(reportId));
     return { status };
+  },
+});
+
+export const removePost = mutation({
+  args: { postId: v.id("posts") },
+  handler: async (ctx, { postId }) => {
+    const admin = await requireAdmin(ctx);
+    const post = await ctx.db.get(postId);
+    if (!post) throw new ConvexError("Post not found.");
+    await ctx.db.patch(postId, { removedAt: Date.now() });
+    await audit(ctx, admin.userId, "post_removed", post.authorProfileId, String(postId));
+    return { status: "removed" as const };
   },
 });

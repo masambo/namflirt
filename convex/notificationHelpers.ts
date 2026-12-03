@@ -9,6 +9,8 @@ export async function createNotification(
     type: "like" | "match" | "message";
     conversationId?: Id<"conversations">;
     messagePreview?: string;
+    anonymous?: boolean;
+    anonymousLabel?: string;
   },
 ) {
   await ctx.db.insert("notifications", {

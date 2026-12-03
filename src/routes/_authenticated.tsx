@@ -10,7 +10,7 @@ import { privateHead } from "@/lib/seo";
 import type { Profile } from "@/lib/types";
 
 export const Route = createFileRoute("/_authenticated")({
-  head: () => privateHead("namflirt.", "Private profiles, matches, messages and account settings."),
+  head: () => privateHead("namflirt.", "Private board, people, messages and account settings."),
   component: AuthGate,
 });
 

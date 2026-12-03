@@ -201,7 +201,7 @@ function Onboarding() {
       }
       await save(form);
       toast.success("Profile ready", { description: "Your details have been saved." });
-      await navigate({ to: "/browse" });
+      await navigate({ to: "/board" });
     } catch (error) {
       const description = errorMessage(error, "Please check your details and try again.");
       toast.error("Profile not saved", { description, id: "onboarding-save" });

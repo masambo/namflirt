@@ -150,7 +150,7 @@ function ClerkSignIn() {
 
   useEffect(() => {
     if (!isSignedIn || !isAuthenticated || viewer === undefined) return;
-    void navigate({ to: "/browse", replace: true });
+    void navigate({ to: "/board", replace: true });
   }, [isSignedIn, isAuthenticated, navigate, viewer]);
 
   if (

@@ -1,0 +1,270 @@
+import { mutation, query, type QueryCtx } from "./_generated/server";
+import type { Doc, Id } from "./_generated/dataModel";
+import { v } from "convex/values";
+import { isProfileActive } from "../shared/profileStatus";
+import {
+  POST_TTL_MS,
+  ageFromDateOfBirth,
+  anonymousLabel,
+  audienceLabel,
+  boardLimits,
+  canonicalTown,
+  chipLabel,
+  containsPhoneNumber,
+  isLivePost,
+  withinLimit,
+} from "../shared/board";
+import { normalizePlan } from "./plans";
+import { blockedIds, insertBlock } from "./safety";
+import { bumpToday, usedToday } from "./usage";
+import { requireViewer } from "./viewer";
+import { requestConversation } from "./conversations";
+
+const chip = v.union(
+  v.literal("tonight"),
+  v.literal("weekend"),
+  v.literal("serious"),
+  v.literal("new_in_town"),
+  v.literal("just_chat"),
+);
+const audience = v.union(v.literal("women"), v.literal("men"), v.literal("everyone"));
+const reportReason = v.union(
+  v.literal("fake_profile"),
+  v.literal("harassment"),
+  v.literal("spam"),
+  v.literal("inappropriate"),
+  v.literal("other"),
+);
+
+function gate(profile: Doc<"profiles">) {
+  if (!profile.completed) return "incomplete" as const;
+  const age = ageFromDateOfBirth(profile.dateOfBirth);
+  if (age === null || age < 18) return "age" as const;
+  return null;
+}
+
+async function recentPosts(ctx: QueryCtx, town?: string) {
+  const since = Date.now() - POST_TTL_MS;
+  if (town) {
+    return ctx.db
+      .query("posts")
+      .withIndex("by_town", (q) => q.eq("town", town).gte("createdAt", since))
+      .collect();
+  }
+  return ctx.db
+    .query("posts")
+    .withIndex("by_created", (q) => q.gte("createdAt", since))
+    .collect();
+}
+
+export async function liveNamedPosts(ctx: QueryCtx, now = Date.now()) {
+  const posts = await recentPosts(ctx);
+  return posts.filter((post) => !post.anonymous && isLivePost(post, now));
+}
+
+function presentPost(
+  post: Doc<"posts">,
+  viewerId: Id<"profiles"> | null,
+  author: Doc<"profiles"> | null,
+) {
+  const mine = viewerId !== null && post.authorProfileId === viewerId;
+  const named = !post.anonymous;
+  return {
+    _id: post._id,
+    town: post.town,
+    body: post.body,
+    chip: post.chip,
+    chipLabel: chipLabel(post.chip),
+    audience: post.audience,
+    audienceLabel: audienceLabel(post.audience),
+    createdAt: post.createdAt,
+    anonymous: post.anonymous,
+    isMine: mine,
+    removed: Boolean(post.removedAt),
+    messageCount: mine ? post.messageCount : undefined,
+    label: named ? (author?.displayName ?? "Member") : anonymousLabel(post.town),
+    author:
+      named && author
+        ? {
+            _id: author._id,
+            displayName: author.displayName,
+            photo: author.photos[0],
+            verified: author.verified,
+          }
+        : null,
+  };
+}
+
+export const feed = query({
+  args: { town: v.optional(v.string()) },
+  handler: async (ctx, { town }) => {
+    const viewer = await requireViewer(ctx).catch(() => null);
+    if (!viewer) return { posts: [], postingToday: 0, homeTown: "" };
+    const selected = town?.trim() ? canonicalTown(town) : "";
+    const blocked = await blockedIds(ctx, viewer._id);
+    const now = Date.now();
+    const startOfDay = Date.parse(`${new Date(now).toISOString().slice(0, 10)}T00:00:00.000Z`);
+    const rows = await recentPosts(ctx, selected || undefined);
+    const authors = new Map<string, Doc<"profiles"> | null>();
+    const posts = [];
+    const postersToday = new Set<string>();
+    for (const post of rows.sort((a, b) => b.createdAt - a.createdAt)) {
+      if (!isLivePost(post, now)) continue;
+      const key = String(post.authorProfileId);
+      if (!authors.has(key)) authors.set(key, await ctx.db.get(post.authorProfileId));
+      const author = authors.get(key) ?? null;
+      if (!isProfileActive(author) || blocked.has(key)) continue;
+      if (post.createdAt >= startOfDay) postersToday.add(key);
+      posts.push(presentPost(post, viewer._id, author));
+    }
+    return {
+      posts: posts.slice(0, 80),
+      postingToday: postersToday.size,
+      homeTown: canonicalTown(viewer.town ?? ""),
+    };
+  },
+});
+
+export const mine = query({
+  args: {},
+  handler: async (ctx) => {
+    const viewer = await requireViewer(ctx).catch(() => null);
+    if (!viewer) return [];
+    const posts = await ctx.db
+      .query("posts")
+      .withIndex("by_author", (q) => q.eq("authorProfileId", viewer._id))
+      .order("desc")
+      .take(30);
+    return posts.map((post) => presentPost(post, viewer._id, viewer));
+  },
+});
+
+export const forProfile = query({
+  args: { profileId: v.id("profiles") },
+  handler: async (ctx, { profileId }) => {
+    const viewer = await requireViewer(ctx).catch(() => null);
+    if (!viewer) return null;
+    const posts = await ctx.db
+      .query("posts")
+      .withIndex("by_author", (q) => q.eq("authorProfileId", profileId))
+      .order("desc")
+      .take(10);
+    const live = posts.find((post) => !post.anonymous && isLivePost(post));
+    if (!live) return null;
+    return { town: live.town, chip: live.chip, chipLabel: chipLabel(live.chip) };
+  },
+});
+
+export const create = mutation({
+  args: {
+    town: v.string(),
+    body: v.string(),
+    chip,
+    audience,
+    anonymous: v.boolean(),
+  },
+  handler: async (ctx, args) => {
+    const viewer = await requireViewer(ctx);
+    const blocked = gate(viewer);
+    if (blocked) return { status: blocked };
+    const town = canonicalTown(args.town);
+    if (town.length < 2) return { status: "town" as const };
+    const body = args.body.trim().slice(0, 280);
+    if (!body) return { status: "empty" as const };
+    if (containsPhoneNumber(body)) return { status: "phone" as const };
+    const limits = boardLimits(normalizePlan(viewer.plan), viewer._creationTime);
+    if (!withinLimit(usedToday(viewer, "postsUsedToday"), limits.postsPerDay)) {
+      return { status: "plan_limit" as const, kind: "posts" as const, limit: limits.postsPerDay };
+    }
+    if (
+      args.anonymous &&
+      !withinLimit(usedToday(viewer, "anonymousPostsUsedToday"), limits.anonymousPostsPerDay)
+    ) {
+      return {
+        status: "plan_limit" as const,
+        kind: "anonymous_posts" as const,
+        limit: limits.anonymousPostsPerDay,
+      };
+    }
+    const createdAt = Date.now();
+    const postId = await ctx.db.insert("posts", {
+      authorProfileId: viewer._id,
+      town,
+      body,
+      chip: args.chip,
+      audience: args.audience,
+      anonymous: args.anonymous,
+      createdAt,
+      expiresAt: createdAt + POST_TTL_MS,
+      messageCount: 0,
+    });
+    await bumpToday(
+      ctx,
+      viewer,
+      args.anonymous ? ["postsUsedToday", "anonymousPostsUsedToday"] : ["postsUsedToday"],
+    );
+    return { status: "posted" as const, postId };
+  },
+});
+
+export const remove = mutation({
+  args: { postId: v.id("posts") },
+  handler: async (ctx, { postId }) => {
+    const viewer = await requireViewer(ctx);
+    const post = await ctx.db.get(postId);
+    if (!post || post.authorProfileId !== viewer._id) return { status: "not_found" as const };
+    await ctx.db.patch(postId, { removedAt: Date.now() });
+    return { status: "removed" as const };
+  },
+});
+
+export const reply = mutation({
+  args: { postId: v.id("posts"), body: v.string(), anonymous: v.boolean() },
+  handler: async (ctx, { postId, body, anonymous }) => {
+    const viewer = await requireViewer(ctx);
+    const post = await ctx.db.get(postId);
+    if (!post || !isLivePost(post)) return { status: "not_found" as const };
+    const author = await ctx.db.get(post.authorProfileId);
+    if (!author || !isProfileActive(author)) return { status: "not_found" as const };
+    return requestConversation(ctx, viewer, author._id, body, anonymous, postId);
+  },
+});
+
+export const block = mutation({
+  args: { postId: v.id("posts") },
+  handler: async (ctx, { postId }) => {
+    const viewer = await requireViewer(ctx);
+    const post = await ctx.db.get(postId);
+    if (!post) return { status: "not_found" as const };
+    if (post.authorProfileId === viewer._id) return { status: "self" as const };
+    await insertBlock(ctx, viewer._id, post.authorProfileId);
+    return { status: "blocked" as const };
+  },
+});
+
+export const report = mutation({
+  args: { postId: v.id("posts"), reason: reportReason, details: v.optional(v.string()) },
+  handler: async (ctx, { postId, reason, details }) => {
+    const viewer = await requireViewer(ctx);
+    const post = await ctx.db.get(postId);
+    if (!post || post.authorProfileId === viewer._id) return { status: "not_found" as const };
+    const existing = await ctx.db
+      .query("reports")
+      .withIndex("by_reporter", (q) => q.eq("reporterProfileId", viewer._id))
+      .filter((q) => q.eq(q.field("postId"), postId))
+      .filter((q) => q.eq(q.field("status"), "open"))
+      .first();
+    if (existing) return { status: "already_reported" as const };
+    const note = [`Post: ${post.body}`, details?.trim()].filter(Boolean).join("\n").slice(0, 500);
+    await ctx.db.insert("reports", {
+      reporterProfileId: viewer._id,
+      reportedProfileId: post.authorProfileId,
+      postId,
+      reason,
+      details: note || undefined,
+      status: "open",
+      createdAt: Date.now(),
+    });
+    return { status: "submitted" as const };
+  },
+});

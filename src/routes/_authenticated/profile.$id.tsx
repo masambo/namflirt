@@ -8,15 +8,12 @@ import {
   ChevronLeft,
   ChevronRight,
   Flag,
-  Heart,
-  Languages,
   MapPin,
   MessageCircle,
-  Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
-import { MatchCelebration } from "@/components/MatchCelebration";
+import { FirstMessageDialog } from "@/components/FirstMessageDialog";
 import {
   Dialog,
   DialogContent,
@@ -25,11 +22,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { actionError } from "@/lib/actionErrors";
 import { calcAge } from "@/lib/constants";
 import { formatLocation } from "@/lib/location";
-import { profileCountry } from "../../../shared/discovery";
-import { calcMatch } from "@/lib/match";
-import type { Preferences, Profile } from "@/lib/types";
+import type { Profile } from "@/lib/types";
 
 export const Route = createFileRoute("/_authenticated/profile/$id")({ component: ProfileView });
 
@@ -38,30 +34,32 @@ type ProfileLoadResult =
   | { status: "ready"; profile: Profile }
   | { status: "plan_limit"; plan: string; limit: number }
   | { status: "profile_required" | "not_found" };
-type StartConversationResult =
-  | { status: "ready"; conversationId: string }
-  | { status: "match_required" }
-  | { status: "self" }
-  | { status: "not_found" };
 type ReportReason = "fake_profile" | "harassment" | "spam" | "inappropriate" | "other";
+type ActionResult = { status: string; kind?: string; limit?: number | null; conversationId?: string };
 
 function ProfileView() {
   const { id } = Route.useParams();
   const navigate = useNavigate();
   const [target, setTarget] = useState<Profile | null>(null);
   const [loadIssue, setLoadIssue] = useState<ProfileLoadIssue | null>(null);
-  const [matchOpen, setMatchOpen] = useState(false);
+  const [messageOpen, setMessageOpen] = useState(false);
+  const [messageAnonymous, setMessageAnonymous] = useState(false);
+  const [messaging, setMessaging] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [reportReason, setReportReason] = useState<ReportReason>("fake_profile");
   const [reportDetails, setReportDetails] = useState("");
   const [reporting, setReporting] = useState(false);
-  const viewer = useQuery(api.profiles.viewer, {}) as
-    (Profile & { preferences: Preferences | null }) | null | undefined;
-  const likeStatus = useQuery(api.likes.status, { profileId: id }) as
-    { liked: boolean; matched: boolean } | undefined;
+  const livePost = useQuery(api.posts.forProfile, { profileId: id }) as
+    | { town: string; chipLabel: string }
+    | null
+    | undefined;
+  const existing = useQuery(api.conversations.withProfile, { profileId: id }) as
+    | { conversationId: string; incomingRequest: boolean; active: boolean }
+    | null
+    | undefined;
   const viewProfile = useMutation(api.profiles.viewProfile);
-  const toggleLike = useMutation(api.likes.toggle);
-  const startConversation = useMutation(api.conversations.start);
+  const requestConversation = useMutation(api.conversations.request);
+  const blockProfile = useMutation(api.blocks.blockProfile);
   const submitReport = useMutation(api.reports.submit);
 
   useEffect(() => {
@@ -88,66 +86,43 @@ function ProfileView() {
 
   if (loadIssue) return <ProfileLoadFeedback issue={loadIssue} />;
 
-  if (!target || !viewer || !likeStatus)
+  if (!target)
     return (
       <div className="grid min-h-[70vh] place-items-center text-sm text-white/30">
         Loading profile...
       </div>
     );
-  const match = calcMatch(
-    viewer,
-    viewer.preferences ?? {
-      minAge: 20,
-      maxAge: 45,
-      preferredRegions: [],
-      preferredLanguages: [],
-      preferredTribes: [],
-      tribeImportance: "open_to_all",
-      preferredHobbies: [],
-      openToLongDistance: true,
-    },
-    target,
-  );
 
-  async function like() {
-    try {
-      const result = await toggleLike({ profileId: id });
-      if (result.matched) {
-        setMatchOpen(true);
-        return;
-      }
-      toast.success(result.liked ? "Like sent." : "Like removed.");
-    } catch {
-      toast.error("Like not updated", { description: "Please try again in a moment." });
+  function openMessage(anonymous: boolean) {
+    if (existing?.conversationId && (existing.active || existing.incomingRequest)) {
+      void navigate({ to: "/messages/$id", params: { id: existing.conversationId } });
+      return;
     }
+    setMessageAnonymous(anonymous);
+    setMessageOpen(true);
   }
 
-  async function message() {
+  async function sendMessage(text: string) {
+    setMessaging(true);
     try {
-      const result = (await startConversation({ profileId: id })) as StartConversationResult;
-      if (result.status === "match_required") {
-        toast.info("Match first", {
-          description:
-            "You can start chatting after you both like each other. VIP can message before matching.",
-          id: "conversation-match-required",
-        });
+      const result = (await requestConversation({
+        profileId: id,
+        body: text,
+        anonymous: messageAnonymous,
+      })) as ActionResult;
+      const error = actionError(result);
+      if (error) {
+        toast.error(error.title, { description: error.description });
         return;
       }
-      if (result.status === "self") {
-        toast.info("This is your profile", {
-          description: "Choose another profile to start a conversation.",
-        });
-        return;
+      setMessageOpen(false);
+      if (result.conversationId) {
+        await navigate({ to: "/messages/$id", params: { id: result.conversationId } });
       }
-      if (result.status === "not_found") {
-        toast.error("Profile unavailable", {
-          description: "This profile can no longer receive messages.",
-        });
-        return;
-      }
-      await navigate({ to: "/messages/$id", params: { id: result.conversationId } });
     } catch {
-      toast.error("Conversation not started", { description: "Please try again in a moment." });
+      toast.error("Message not sent", { description: "Please try again in a moment." });
+    } finally {
+      setMessaging(false);
     }
   }
 
@@ -174,19 +149,16 @@ function ProfileView() {
 
   return (
     <>
-      <main className="app-page page-width max-w-6xl pt-4 md:pt-8">
-        <Link to="/browse" className="button-ghost">
-          <ArrowLeft className="h-4 w-4" /> Discover
+      <main className="page-enter app-page page-width max-w-6xl pt-4 md:pt-8">
+        <Link to="/people" className="button-ghost">
+          <ArrowLeft className="h-4 w-4" /> People
         </Link>
         <div className="mt-4 grid gap-5 lg:grid-cols-[1.05fr_.95fr]">
           <section className="relative min-h-[52dvh] overflow-hidden rounded-3xl border border-white/10 bg-[#1b1b18] sm:min-h-[650px] sm:rounded-[2.5rem] lg:sticky lg:top-5 lg:h-[calc(100vh-3rem)] lg:min-h-[700px]">
             <ProfilePhotoGallery photos={target.photos} name={target.displayName} />
-            <span className="absolute right-5 top-5 rounded-full bg-primary px-3 py-2 text-xs font-black text-white shadow-[0_8px_24px_rgba(255,79,135,.3)]">
-              {match.score}% fit
-            </span>
             <div className="absolute inset-x-0 bottom-0 p-6 sm:p-8">
               <div className="flex items-center gap-2">
-                <h1 className="min-w-0 break-words text-[clamp(2rem,9vw,2.75rem)] font-semibold tracking-[-.065em] sm:text-7xl">
+                <h1 className="min-w-0 break-words text-[clamp(1.85rem,7vw,2.5rem)] font-semibold leading-none tracking-[-.055em] sm:text-5xl">
                   {target.displayName}, {calcAge(target.dateOfBirth)}
                 </h1>
                 {target.verified ? (
@@ -196,17 +168,23 @@ function ProfileView() {
               <p className="mt-3 flex items-center gap-1.5 text-sm text-white/60">
                 <MapPin className="h-4 w-4" /> {formatLocation(target)}
               </p>
+              {livePost ? (
+                <p className="mt-2 text-sm text-white/70">
+                  Posted in {livePost.town} · {livePost.chipLabel}
+                </p>
+              ) : null}
               <div className="mt-5 flex gap-3">
                 <button
-                  onClick={like}
-                  className={`grid h-14 w-14 place-items-center rounded-full border transition ${likeStatus.liked ? "border-primary bg-primary text-white" : "border-white/15 bg-black/25 backdrop-blur-lg hover:bg-white hover:text-black"}`}
-                  aria-label={likeStatus.liked ? "Remove like" : "Like profile"}
+                  onClick={() => openMessage(false)}
+                  className="button-primary tap min-w-0 flex-1 justify-center px-4"
                 >
-                  <Heart className={`h-5 w-5 ${likeStatus.liked ? "fill-current" : ""}`} />
+                  <MessageCircle className="h-4 w-4" /> Message
                 </button>
-                <button onClick={message} className="button-primary flex-1 justify-center">
-                  <MessageCircle className="h-4 w-4" />{" "}
-                  {likeStatus.matched ? "Message your match" : "Message with VIP"}
+                <button
+                  onClick={() => openMessage(true)}
+                  className="tap inline-flex h-12 shrink-0 items-center rounded-full border border-white/20 bg-black/30 px-4 text-sm font-semibold text-white backdrop-blur"
+                >
+                  Anonymous
                 </button>
               </div>
             </div>
@@ -216,42 +194,6 @@ function ProfileView() {
               <p className="text-xl leading-relaxed tracking-[-.02em] text-white/80">
                 {target.bio || "Still writing their story."}
               </p>
-            </ProfileSection>
-            <ProfileSection label="Why you fit">
-              <div className="space-y-3">
-                {match.sharedLanguages.length ? (
-                  <Reason
-                    icon={<Languages />}
-                    text={
-                      <>
-                        You both speak <strong>{match.sharedLanguages.join(" and ")}</strong>
-                      </>
-                    }
-                  />
-                ) : null}
-                {match.sharedHobbies.length ? (
-                  <Reason
-                    icon={<Sparkles />}
-                    text={
-                      <>
-                        Shared energy around <strong>{match.sharedHobbies.join(", ")}</strong>
-                      </>
-                    }
-                  />
-                ) : null}
-                {target.region &&
-                target.region === viewer.region &&
-                profileCountry(target) === profileCountry(viewer) ? (
-                  <Reason
-                    icon={<MapPin />}
-                    text={
-                      <>
-                        You're both rooted in <strong>{target.region}</strong>
-                      </>
-                    }
-                  />
-                ) : null}
-              </div>
             </ProfileSection>
             <ProfileSection label="The details">
               <div className="grid grid-cols-2 gap-2">
@@ -274,24 +216,41 @@ function ProfileView() {
                 </div>
               </ProfileSection>
             ) : null}
-            <button
-              onClick={() => setReportOpen(true)}
-              className="inline-flex items-center gap-2 px-2 py-2 text-xs font-semibold text-white/30 transition hover:text-red-300"
-            >
-              <Flag className="h-3.5 w-3.5" /> Report this profile
-            </button>
+            <div className="flex gap-4">
+              <button
+                onClick={() => setReportOpen(true)}
+                className="inline-flex items-center gap-2 px-2 py-2 text-xs font-semibold text-white/30 transition hover:text-red-300"
+              >
+                <Flag className="h-3.5 w-3.5" /> Report
+              </button>
+              <button
+                onClick={async () => {
+                  const result = (await blockProfile({ profileId: id })) as ActionResult;
+                  const error = actionError(result);
+                  if (error) toast.error(error.title, { description: error.description });
+                  else {
+                    toast.success("Blocked. Their posts and messages are hidden.");
+                    await navigate({ to: "/people" });
+                  }
+                }}
+                className="inline-flex items-center gap-2 px-2 py-2 text-xs font-semibold text-white/30 transition hover:text-white"
+              >
+                Block
+              </button>
+            </div>
           </section>
         </div>
       </main>
-      <MatchCelebration
-        open={matchOpen}
-        onOpenChange={setMatchOpen}
-        viewer={viewer}
-        match={target}
-        onMessage={() => {
-          setMatchOpen(false);
-          void message();
-        }}
+      <FirstMessageDialog
+        open={messageOpen}
+        title={messageAnonymous ? `Message ${target.displayName} anonymously` : `Message ${target.displayName}`}
+        description="A first message lands in their requests."
+        anonymous={messageAnonymous}
+        showAnonymousToggle={false}
+        busy={messaging}
+        onAnonymousChange={setMessageAnonymous}
+        onOpenChange={setMessageOpen}
+        onSend={(text) => void sendMessage(text)}
       />
       <Dialog open={reportOpen} onOpenChange={setReportOpen}>
         <DialogContent className="border-white/10 bg-[#191917] text-white sm:max-w-md">
@@ -389,8 +348,10 @@ function ProfilePhotoGallery({ photos, name }: { photos: string[]; name: string 
                 className="h-full w-full object-cover"
               />
             ) : (
-              <div className="grid h-full place-items-center text-sm text-white/30">
-                No photos yet
+              <div className="grid h-full place-items-center bg-[radial-gradient(circle_at_30%_18%,rgba(255,79,135,.42),transparent_48%),linear-gradient(165deg,#3a2a32,#141412)]">
+                <span className="text-7xl font-semibold tracking-[-.06em] text-white/75">
+                  {name.trim().charAt(0).toUpperCase() || "?"}
+                </span>
               </div>
             )}
             <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-black/20" />
@@ -454,15 +415,15 @@ function ProfileLoadFeedback({ issue }: { issue: ProfileLoadIssue }) {
       eyebrow: "Profile unavailable",
       title: "This profile isn't available.",
       copy: "It may have been removed or is no longer visible.",
-      action: "Back to discover",
-      to: "/browse" as const,
+      action: "Back to people",
+      to: "/people" as const,
     },
     unexpected: {
       eyebrow: "Something went wrong",
       title: "We couldn't open this profile.",
-      copy: "Return to Discover and try again in a moment.",
-      action: "Back to discover",
-      to: "/browse" as const,
+      copy: "Return to People and try again in a moment.",
+      action: "Back to people",
+      to: "/people" as const,
     },
   }[issue];
 
@@ -487,17 +448,6 @@ function ProfileSection({ label, children }: { label: string; children: React.Re
     <div className="rounded-[2rem] border border-white/8 bg-[#191917] p-6 sm:p-8">
       <p className="eyebrow">{label}</p>
       <div className="mt-5">{children}</div>
-    </div>
-  );
-}
-
-function Reason({ icon, text }: { icon: React.ReactNode; text: React.ReactNode }) {
-  return (
-    <div className="flex items-center gap-3 rounded-2xl bg-white/[.035] p-3 text-sm text-white/60">
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/12 text-primary [&>svg]:h-4 [&>svg]:w-4">
-        {icon}
-      </span>
-      <span>{text}</span>
     </div>
   );
 }

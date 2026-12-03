@@ -10,7 +10,7 @@ import {
   MapPin,
   Settings,
   ShieldCheck,
-  Sparkles,
+  Trash2,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { calcAge } from "@/lib/constants";
@@ -18,6 +18,7 @@ import { formatLocation } from "@/lib/location";
 import { resolvePlan } from "@/lib/plans";
 import type { Profile } from "@/lib/types";
 import { Brand } from "@/components/Brand";
+import { PhotoCover } from "@/components/MemberPhoto";
 import { VerificationCard } from "@/components/VerificationCard";
 import { InstallApp } from "@/components/InstallApp";
 import { Switch } from "@/components/ui/switch";
@@ -26,7 +27,12 @@ export const Route = createFileRoute("/_authenticated/me")({ component: Me });
 
 function Me() {
   const profile = useQuery(api.profiles.viewer, {}) as Profile | null | undefined;
+  const posts = useQuery(api.posts.mine, {}) as
+    | { _id: string; body: string; town: string; chipLabel: string; messageCount?: number; removed: boolean; anonymous: boolean }[]
+    | undefined;
   const setEmailNotifications = useMutation(api.profiles.setEmailNotifications);
+  const setSearchVisibility = useMutation(api.profiles.setSearchVisibility);
+  const removePost = useMutation(api.posts.remove);
   const adminAccess = useQuery(api.admin.access, {}) as { isAdmin: boolean } | undefined;
   const { signOut } = useClerk();
   const navigate = useNavigate();
@@ -39,13 +45,13 @@ function Me() {
   const plan = resolvePlan(profile.plan);
 
   return (
-    <main className="app-page page-width max-w-6xl">
+    <main className="page-enter app-page page-width max-w-6xl">
       <div className="pt-4">
         <InstallApp />
       </div>
       <header className="flex items-center justify-between py-6 md:py-8">
         <div className="lg:hidden">
-          <Brand to="/browse" />
+          <Brand to="/board" />
         </div>
         <Link to="/edit-profile" className="button-ghost">
           <Edit3 className="h-4 w-4" /> Edit profile
@@ -53,14 +59,8 @@ function Me() {
       </header>
       <div className="grid gap-5 lg:grid-cols-[.9fr_1.1fr]">
         <section className="relative min-h-[55dvh] overflow-hidden rounded-3xl border border-white/10 bg-[#1b1b18] sm:min-h-[620px] sm:rounded-[2.5rem]">
-          {profile.photos[0] ? (
-            <img
-              src={profile.photos[0]}
-              alt={profile.displayName}
-              className="absolute inset-0 h-full w-full object-cover"
-            />
-          ) : null}
-          <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-black/15" />
+          <PhotoCover src={profile.photos[0]} name={profile.displayName} alt={profile.displayName} />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/15 to-black/25" />
           <div className="absolute inset-x-0 bottom-0 p-5 sm:p-7">
             <div className="flex items-center gap-2">
               <h1 className="min-w-0 break-words text-[clamp(2rem,9vw,2.75rem)] font-semibold tracking-[-.065em] sm:text-5xl">
@@ -130,7 +130,7 @@ function Me() {
             <div>
               <p className="text-sm font-semibold text-white">Email activity alerts</p>
               <p className="mt-1 text-xs leading-relaxed text-white/45">
-                Get an email when someone likes you, you match, or receive a message.
+                Get an email when someone messages you.
               </p>
             </div>
             <Switch
@@ -138,6 +138,49 @@ function Me() {
               checked={profile.emailNotifications !== false}
               onCheckedChange={(enabled) => void setEmailNotifications({ enabled })}
             />
+          </div>
+          <div className="flex items-center justify-between gap-4 rounded-2xl border border-white/8 bg-[#191917] p-5">
+            <div>
+              <p className="text-sm font-semibold text-white">Visible in search</p>
+              <p className="mt-1 text-xs leading-relaxed text-white/45">
+                Hidden members can still post and reply. They do not appear when someone browses People.
+              </p>
+            </div>
+            <Switch
+              aria-label="Visible in search"
+              checked={profile.searchVisible !== false}
+              onCheckedChange={(visible) => void setSearchVisibility({ visible })}
+            />
+          </div>
+          <div className="rounded-2xl border border-white/8 bg-[#191917] p-5">
+            <p className="text-sm font-semibold text-white">My posts</p>
+            <div className="mt-4 space-y-3">
+              {posts?.length ? (
+                posts.map((post) => (
+                  <div key={post._id} className="rounded-xl bg-white/[.035] p-3">
+                    <p className="text-sm text-white/80">{post.body}</p>
+                    <div className="mt-2 flex items-center justify-between gap-3 text-xs text-white/40">
+                      <span>
+                        {post.town} · {post.chipLabel}
+                        {post.anonymous ? " · Anonymous" : ""}
+                        {post.removed ? " · Removed" : ""} · {post.messageCount ?? 0} messaged
+                      </span>
+                      {post.removed ? null : (
+                        <button
+                          type="button"
+                          onClick={() => void removePost({ postId: post._id })}
+                          className="inline-flex items-center gap-1 font-semibold hover:text-white"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" /> Delete
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <p className="text-sm text-white/40">You have not posted yet. Posts stay up for 24 hours.</p>
+              )}
+            </div>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {adminAccess?.isAdmin ? (
@@ -149,10 +192,6 @@ function Me() {
             <Link to="/edit-profile" className="settings-row">
               <Settings className="h-4 w-4" />
               <span>Edit preferences</span>
-            </Link>
-            <Link to="/likes" className="settings-row">
-              <Sparkles className="h-4 w-4" />
-              <span>See connections</span>
             </Link>
             <Link to="/plans" className="settings-row sm:col-span-2">
               <Crown className="h-4 w-4" />

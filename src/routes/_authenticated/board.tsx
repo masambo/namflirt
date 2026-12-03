@@ -1,0 +1,407 @@
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useMutation, useQuery } from "convex/react";
+import { BadgeCheck, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { Brand } from "@/components/Brand";
+import { FirstMessageDialog } from "@/components/FirstMessageDialog";
+import { MemberAvatar } from "@/components/MemberPhoto";
+import { ReportDialog, type ReportReason } from "@/components/ReportDialog";
+import { api } from "@/lib/api";
+import { actionError } from "@/lib/actionErrors";
+import type { Profile } from "@/lib/types";
+import {
+  NAMIBIAN_TOWNS,
+  POST_AUDIENCES,
+  POST_CHIPS,
+  canonicalTown,
+  type PostAudience,
+  type PostChip,
+} from "../../../shared/board";
+
+export const Route = createFileRoute("/_authenticated/board")({ component: Board });
+
+interface BoardAuthor {
+  _id: string;
+  displayName: string;
+  photo?: string;
+  verified: boolean;
+}
+
+interface BoardPost {
+  _id: string;
+  town: string;
+  body: string;
+  chipLabel: string;
+  audienceLabel: string;
+  createdAt: number;
+  anonymous: boolean;
+  isMine: boolean;
+  messageCount?: number;
+  label: string;
+  author: BoardAuthor | null;
+}
+
+interface ActionResult {
+  status: string;
+  kind?: string;
+  limit?: number | null;
+  conversationId?: string;
+}
+
+function Board() {
+  const navigate = useNavigate();
+  const viewer = useQuery(api.profiles.viewer, {}) as Profile | null | undefined;
+  const [town, setTown] = useState("");
+  const [ready, setReady] = useState(false);
+  const [body, setBody] = useState("");
+  const [chip, setChip] = useState<PostChip>("tonight");
+  const [audience, setAudience] = useState<PostAudience>("everyone");
+  const [anonymous, setAnonymous] = useState(false);
+  const [posting, setPosting] = useState(false);
+  const [messagePost, setMessagePost] = useState<BoardPost | null>(null);
+  const [messageAnonymous, setMessageAnonymous] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [reportTarget, setReportTarget] = useState<string | null>(null);
+  const [reporting, setReporting] = useState(false);
+  const feed = useQuery(api.posts.feed, ready ? { town: town || undefined } : "skip") as
+    | { posts: BoardPost[]; postingToday: number; homeTown: string }
+    | undefined;
+  const createPost = useMutation(api.posts.create);
+  const removePost = useMutation(api.posts.remove);
+  const reply = useMutation(api.posts.reply);
+  const blockPost = useMutation(api.posts.block);
+  const reportPost = useMutation(api.posts.report);
+
+  useEffect(() => {
+    if (ready || !viewer) return;
+    setTown(viewer.town ? canonicalTown(viewer.town) : "");
+    setReady(true);
+  }, [ready, viewer]);
+
+  const place = town || "Namibia";
+  const towns = [...NAMIBIAN_TOWNS] as string[];
+  if (viewer?.town && !towns.some((item) => item.toLowerCase() === viewer.town?.toLowerCase())) {
+    towns.unshift(canonicalTown(viewer.town));
+  }
+
+  async function publish() {
+    setPosting(true);
+    try {
+      const result = (await createPost({
+        town: town || viewer?.town || "",
+        body,
+        chip,
+        audience,
+        anonymous,
+      })) as ActionResult;
+      const error = actionError(result);
+      if (error) {
+        toast.error(error.title, { description: error.description });
+        return;
+      }
+      setBody("");
+      toast.success(anonymous ? "Posted anonymously." : "Posted to the board.");
+    } catch {
+      toast.error("Post not published", { description: "Please try again." });
+    } finally {
+      setPosting(false);
+    }
+  }
+
+  async function sendMessage(text: string) {
+    if (!messagePost) return;
+    setSending(true);
+    try {
+      const result = (await reply({
+        postId: messagePost._id,
+        body: text,
+        anonymous: messageAnonymous,
+      })) as ActionResult;
+      const error = actionError(result);
+      if (error) {
+        toast.error(error.title, { description: error.description });
+        return;
+      }
+      setMessagePost(null);
+      if (result.conversationId) {
+        await navigate({ to: "/messages/$id", params: { id: result.conversationId } });
+      }
+    } catch {
+      toast.error("Message not sent", { description: "Please try again." });
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function submitReport(reason: ReportReason, details: string) {
+    if (!reportTarget) return;
+    setReporting(true);
+    try {
+      const result = (await reportPost({
+        postId: reportTarget,
+        reason,
+        details: details || undefined,
+      })) as ActionResult;
+      const error = actionError(result);
+      if (error) toast.error(error.title, { description: error.description });
+      else toast.success(result.status === "already_reported" ? "Report already received." : "Report received.");
+      setReportTarget(null);
+    } catch {
+      toast.error("Report not sent");
+    } finally {
+      setReporting(false);
+    }
+  }
+
+  return (
+    <main className="page-enter app-page page-width max-w-xl pb-28">
+      <header className="py-4 md:py-6">
+        <div className="mb-4 lg:hidden">
+          <Brand to="/board" />
+        </div>
+        <div className="flex justify-center">
+          <label className="w-full max-w-xs">
+            <span className="sr-only">Town</span>
+            <select
+              value={town}
+              onChange={(event) => setTown(event.target.value)}
+              className="field-input h-11 w-full rounded-full px-4 font-semibold"
+            >
+              <option value="">All of Namibia</option>
+              {towns.map((item) => (
+                <option key={item} value={item}>
+                  {item}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <p className="mt-3 text-center text-sm text-white/45">
+          {feed ? postingLine(feed.postingToday, town) : "Loading the board"}
+        </p>
+      </header>
+
+      {viewer && !viewer.completed ? (
+        <section className="mb-4 rounded-2xl border border-primary/25 bg-primary/10 p-4">
+          <p className="font-semibold">Finish your profile to post and message.</p>
+          <Link to="/onboarding" className="button-primary mt-3 justify-center">
+            Finish profile
+          </Link>
+        </section>
+      ) : null}
+
+      <section className="rounded-[1.6rem] border border-white/10 bg-[#1a1a17] p-4">
+        <h1 className="text-lg font-semibold tracking-[-.03em]">Post to {place}</h1>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {POST_CHIPS.map((item) => (
+            <button
+              key={item.value}
+              type="button"
+              onClick={() => setChip(item.value)}
+              className={`tap rounded-full px-3 py-1.5 text-xs font-semibold ${
+                chip === item.value ? "bg-primary text-white" : "bg-white/8 text-white/70"
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <textarea
+          value={body}
+          onChange={(event) => setBody(event.target.value)}
+          maxLength={280}
+          rows={3}
+          placeholder="What are you looking for?"
+          className="field-input mt-3 min-h-24 w-full resize-none rounded-2xl px-4 py-3"
+        />
+        <div className="mt-3 flex flex-wrap gap-2">
+          {POST_AUDIENCES.map((item) => (
+            <button
+              key={item.value}
+              type="button"
+              onClick={() => setAudience(item.value)}
+              className={`tap rounded-full border px-3 py-1.5 text-xs font-semibold ${
+                audience === item.value
+                  ? "border-primary text-white"
+                  : "border-white/10 text-white/50"
+              }`}
+            >
+              For {item.label.toLowerCase()}
+            </button>
+          ))}
+        </div>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setAnonymous((current) => !current)}
+            className={`tap min-w-0 rounded-full border px-3 py-2 text-xs font-semibold ${
+              anonymous ? "border-primary bg-primary/15 text-white" : "border-white/10 text-white/55"
+            }`}
+          >
+            {anonymous ? "Post anonymously" : "Post as me"}
+          </button>
+          <button
+            type="button"
+            disabled={posting || !body.trim()}
+            onClick={() => void publish()}
+            className="tap inline-flex h-11 shrink-0 items-center rounded-full bg-primary px-5 text-sm font-semibold text-white disabled:opacity-40"
+          >
+            {posting ? "Posting…" : "Post"}
+          </button>
+        </div>
+      </section>
+
+      <div className="stagger-in mt-4 space-y-3">
+        {!feed
+          ? Array.from({ length: 3 }).map((_, index) => (
+              <div key={index} className="h-40 animate-pulse rounded-[1.6rem] bg-white/5" />
+            ))
+          : null}
+        {feed?.posts.map((post) => (
+          <article key={post._id} className="rounded-[1.6rem] border border-white/10 bg-[#1a1a17] p-4">
+            <div className="flex items-center gap-3">
+              {post.author ? (
+                <MemberAvatar
+                  src={post.author.photo}
+                  name={post.author.displayName}
+                  className="h-12 w-12 shrink-0 rounded-full"
+                />
+              ) : (
+                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-white/8 text-sm font-black text-white/70">
+                  ?
+                </span>
+              )}
+              <div className="min-w-0 flex-1">
+                {post.author ? (
+                  <Link
+                    to="/profile/$id"
+                    params={{ id: post.author._id }}
+                    className="flex min-w-0 items-center gap-1 font-semibold"
+                  >
+                    <span className="truncate">{post.author.displayName}</span>
+                    {post.author.verified ? (
+                      <BadgeCheck className="h-4 w-4 shrink-0 fill-primary text-black" />
+                    ) : null}
+                  </Link>
+                ) : (
+                  <p className="truncate font-semibold">{post.label}</p>
+                )}
+                <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-white/40">
+                  <span className="rounded-full bg-primary px-2 py-0.5 font-semibold text-white">
+                    {post.chipLabel}
+                  </span>
+                  <span>
+                    {postedAgo(post.createdAt)} · {post.town}
+                    {post.audienceLabel === "Everyone" ? "" : ` · For ${post.audienceLabel.toLowerCase()}`}
+                    {post.isMine ? " · You" : ""}
+                  </span>
+                </p>
+              </div>
+            </div>
+            <p className="mt-4 text-[15px] leading-relaxed text-white/85 [overflow-wrap:anywhere]">{post.body}</p>
+            {post.isMine ? (
+              <div className="mt-4 flex items-center justify-between gap-3">
+                <p className="text-xs text-white/40">
+                  {post.messageCount ?? 0} {post.messageCount === 1 ? "person messaged" : "people messaged"}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void removePost({ postId: post._id })}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-white/45 hover:text-white"
+                >
+                  <Trash2 className="h-3.5 w-3.5" /> Delete
+                </button>
+              </div>
+            ) : (
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMessageAnonymous(false);
+                    setMessagePost(post);
+                  }}
+                  className="tap inline-flex h-11 min-w-0 items-center justify-center rounded-full bg-primary px-3 text-sm font-semibold text-white"
+                >
+                  Message
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMessageAnonymous(true);
+                    setMessagePost(post);
+                  }}
+                  className="tap inline-flex h-11 min-w-0 items-center justify-center rounded-full border border-white/15 px-3 text-sm font-semibold text-white/80"
+                >
+                  Anonymous
+                </button>
+              </div>
+            )}
+            {post.isMine ? null : (
+              <div className="mt-3 flex gap-4 text-[11px] font-semibold text-white/35">
+                <button type="button" onClick={() => setReportTarget(post._id)} className="hover:text-white">
+                  Report
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const result = (await blockPost({ postId: post._id })) as ActionResult;
+                    const error = actionError(result);
+                    if (error) toast.error(error.title, { description: error.description });
+                    else toast.success("Blocked. Their posts and messages are hidden.");
+                  }}
+                  className="hover:text-white"
+                >
+                  Block
+                </button>
+              </div>
+            )}
+          </article>
+        ))}
+        {feed && !feed.posts.length ? (
+          <div className="rounded-[1.6rem] border border-white/10 px-6 py-12 text-center">
+            <h2 className="text-xl font-semibold">Nothing on the board yet.</h2>
+            <p className="mt-2 text-sm text-white/40">Be the first to post in {place}.</p>
+          </div>
+        ) : null}
+      </div>
+
+      <FirstMessageDialog
+        open={Boolean(messagePost)}
+        title={messageAnonymous ? "Message anonymously" : "Message"}
+        description={
+          messagePost
+            ? `This goes to ${messagePost.label} and lands in their requests.`
+            : ""
+        }
+        anonymous={messageAnonymous}
+        busy={sending}
+        onAnonymousChange={setMessageAnonymous}
+        onOpenChange={(open) => {
+          if (!open) setMessagePost(null);
+        }}
+        onSend={(text) => void sendMessage(text)}
+      />
+      <ReportDialog
+        open={Boolean(reportTarget)}
+        title="Report this post"
+        busy={reporting}
+        onOpenChange={(open) => {
+          if (!open) setReportTarget(null);
+        }}
+        onSubmit={(reason, details) => void submitReport(reason, details)}
+      />
+    </main>
+  );
+}
+
+function postedAgo(createdAt: number) {
+  const minutes = Math.max(1, Math.floor((Date.now() - createdAt) / 60000));
+  if (minutes < 60) return `${minutes}m`;
+  return `${Math.floor(minutes / 60)}h`;
+}
+
+function postingLine(count: number, town: string) {
+  const people = count === 1 ? "1 person posting" : `${count} people posting`;
+  return town ? `${people} today in ${town}` : `${people} today`;
+}

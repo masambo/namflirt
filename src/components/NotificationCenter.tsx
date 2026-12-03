@@ -17,11 +17,13 @@ import {
 interface NotificationItem {
   _id: string;
   type: "like" | "match" | "message";
-  actorProfileId: string;
+  actorProfileId?: string;
   conversationId?: string;
   messagePreview?: string;
   read: boolean;
   createdAt: number;
+  anonymous?: boolean;
+  anonymousLabel?: string;
   actor: Profile | null;
 }
 
@@ -46,14 +48,14 @@ export function NotificationCenter({ variant }: { variant: "desktop" | "mobile" 
           className={
             desktop
               ? "app-nav-link relative w-full"
-              : `mobile-nav-item relative ${open ? "text-primary" : "text-white/42"}`
+              : `mobile-nav-item relative ${open ? "text-primary" : "text-white/48"}`
           }
           aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
         >
-          <span className="relative">
-            <Bell className="h-[19px] w-[19px]" />
+          <span className={`relative ${desktop ? "" : `nav-icon-well ${open ? "nav-icon-well-active" : ""}`}`}>
+            <Bell className="h-[18px] w-[18px]" strokeWidth={open || desktop ? 2.2 : 1.8} />
             {unread ? (
-              <span className="absolute -right-2 -top-2 grid min-h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[9px] font-black leading-none text-white">
+              <span className="absolute -right-2 -top-1.5 grid min-h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[9px] font-black leading-none text-white">
                 {unread > 9 ? "9+" : unread}
               </span>
             ) : null}
@@ -70,7 +72,7 @@ export function NotificationCenter({ variant }: { variant: "desktop" | "mobile" 
             <div>
               <SheetTitle className="text-2xl tracking-[-.04em]">Notifications</SheetTitle>
               <SheetDescription className="mt-1 text-xs text-white/38">
-                Likes, matches and new messages.
+                New messages and requests.
               </SheetDescription>
             </div>
             {unread ? (
@@ -105,7 +107,7 @@ export function NotificationCenter({ variant }: { variant: "desktop" | "mobile" 
                 </span>
                 <h2 className="mt-5 text-xl font-semibold">All quiet for now.</h2>
                 <p className="mt-2 text-xs leading-relaxed text-white/38">
-                  New likes, matches and messages will appear here.
+                  New messages and requests will appear here.
                 </p>
               </div>
             </div>
@@ -123,7 +125,9 @@ function NotificationRow({
   notification: NotificationItem;
   onRead: () => void;
 }) {
-  const actorName = notification.actor?.displayName ?? "Someone";
+  const actorName = notification.anonymous
+    ? (notification.anonymousLabel ?? "Anonymous")
+    : (notification.actor?.displayName ?? "Someone");
   const content = notificationContent(notification.type, actorName, notification.messagePreview);
   const row = (
     <div
@@ -135,7 +139,7 @@ function NotificationRow({
     >
       <span className="relative mt-1 h-11 w-11 shrink-0">
         <span className="block h-11 w-11 overflow-hidden rounded-full bg-white/5 ring-1 ring-white/10">
-          {notification.actor?.photos[0] ? (
+          {!notification.anonymous && notification.actor?.photos[0] ? (
             <img src={notification.actor.photos[0]} alt="" className="h-full w-full object-cover" />
           ) : (
             <span className="grid h-full place-items-center text-sm font-black text-primary">
@@ -171,7 +175,7 @@ function NotificationRow({
         >
           {row}
         </Link>
-      ) : (
+      ) : notification.actorProfileId ? (
         <Link
           to="/profile/$id"
           params={{ id: notification.actorProfileId }}
@@ -180,6 +184,10 @@ function NotificationRow({
         >
           {row}
         </Link>
+      ) : (
+        <button type="button" onClick={onRead} className="block w-full">
+          {row}
+        </button>
       )}
     </SheetClose>
   );

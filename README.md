@@ -2,17 +2,18 @@
 
 NamFlirt is a mobile-first dating experience for Namibia, built with React, TanStack Router, Vite, Tailwind CSS and Convex.
 
-## Discovery and international profiles
+## Board, people, and chats
 
-Discovery only returns profiles matching the member's saved **I'd like to meet** gender preference.
-Members can choose a country during onboarding or in **Edit profile**, and save **My country** or
-**International** as their default discovery scope. International includes all countries; the
-Discover page also offers a temporary scope switch and country filter. Existing profiles without
-a country are treated as Namibian, and existing preferences default to local discovery.
+The app opens on the **Board**: short town posts, newest first, gone after 24 hours. Anyone can
+message the author directly, including anonymously. A first message lands in **Requests**. There
+are no likes and no matches.
+
+**People** searches profiles by name, town, age, gender, language, and a live post. Members can
+hide from search and still post or chat. Anonymous posts never appear in search.
 
 After updating this checkout, run `npm run convex:dev` against your development deployment to sync
-the new optional schema fields and server filtering. The frontend alone cannot update the backend.
-Run `npm test` with Node 22.6 or newer for discovery regression checks.
+the posts, blocks, and conversation fields. The frontend alone cannot update the backend.
+Run `npm test` with Node 22.6 or newer.
 
 ## Local setup
 
@@ -69,6 +70,11 @@ Authorized accounts see **Admin dashboard** in the desktop sidebar and profile s
 dashboard is available at `/admin` and includes member activity, plan distribution, moderation,
 verification controls, and report triage. Never expose `ADMIN_EMAILS` or `ADMIN_USER_IDS` through a
 `VITE_*` variable.
+
+The Members directory supports combined status, plan, verification, profile completion, and email
+availability filters. Search by name, email, town, or region, and sort by join date, name, recent
+activity, or report count. Results show 25 members per page; filtering and sorting apply to the full
+directory. Deploy the Convex update alongside the frontend to remove the former 200-member limit.
 
 ## Production deployment
 

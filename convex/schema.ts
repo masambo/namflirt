@@ -34,6 +34,11 @@ export default defineSchema({
     messagesUsedThisMonth: v.optional(v.number()),
     profileViewsUsedThisMonth: v.optional(v.number()),
     likesUsedToday: v.optional(v.number()),
+    postsUsedToday: v.optional(v.number()),
+    anonymousPostsUsedToday: v.optional(v.number()),
+    newChatsUsedToday: v.optional(v.number()),
+    anonymousMessagesUsedToday: v.optional(v.number()),
+    searchVisible: v.optional(v.boolean()),
     lastActive: v.number(),
   })
     .index("by_user", ["userId"])
@@ -67,11 +72,46 @@ export default defineSchema({
   })
     .index("by_target", ["targetProfileId", "viewedAt"])
     .index("by_pair", ["viewerProfileId", "targetProfileId"]),
+  posts: defineTable({
+    authorProfileId: v.id("profiles"),
+    town: v.string(),
+    body: v.string(),
+    chip: v.union(
+      v.literal("tonight"),
+      v.literal("weekend"),
+      v.literal("serious"),
+      v.literal("new_in_town"),
+      v.literal("just_chat"),
+    ),
+    audience: v.union(v.literal("women"), v.literal("men"), v.literal("everyone")),
+    anonymous: v.boolean(),
+    createdAt: v.number(),
+    expiresAt: v.number(),
+    removedAt: v.optional(v.number()),
+    messageCount: v.number(),
+  })
+    .index("by_created", ["createdAt"])
+    .index("by_author", ["authorProfileId", "createdAt"])
+    .index("by_town", ["town", "createdAt"]),
+  blocks: defineTable({
+    blockerProfileId: v.id("profiles"),
+    blockedProfileId: v.id("profiles"),
+    createdAt: v.number(),
+  })
+    .index("by_blocker", ["blockerProfileId"])
+    .index("by_blocked", ["blockedProfileId"])
+    .index("by_pair", ["blockerProfileId", "blockedProfileId"]),
   conversations: defineTable({
     userA: v.id("profiles"),
     userB: v.id("profiles"),
     lastMessage: v.optional(v.string()),
     lastMessageAt: v.optional(v.number()),
+    status: v.optional(v.union(v.literal("request"), v.literal("active"), v.literal("ignored"))),
+    requestedBy: v.optional(v.id("profiles")),
+    anonymousSender: v.optional(v.id("profiles")),
+    revealedAt: v.optional(v.number()),
+    senderTown: v.optional(v.string()),
+    postId: v.optional(v.id("posts")),
   })
     .index("by_a", ["userA"])
     .index("by_b", ["userB"])
@@ -89,6 +129,8 @@ export default defineSchema({
     type: v.union(v.literal("like"), v.literal("match"), v.literal("message")),
     conversationId: v.optional(v.id("conversations")),
     messagePreview: v.optional(v.string()),
+    anonymous: v.optional(v.boolean()),
+    anonymousLabel: v.optional(v.string()),
     read: v.boolean(),
     createdAt: v.number(),
   }).index("by_recipient", ["recipientProfileId", "createdAt"]),
@@ -103,6 +145,7 @@ export default defineSchema({
       v.literal("other"),
     ),
     details: v.optional(v.string()),
+    postId: v.optional(v.id("posts")),
     status: v.union(v.literal("open"), v.literal("resolved"), v.literal("dismissed")),
     createdAt: v.number(),
     resolvedAt: v.optional(v.number()),

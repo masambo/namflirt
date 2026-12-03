@@ -16,7 +16,7 @@ export function BrandText({ children }: { children: string }) {
     );
 }
 
-export function Brand({ to = "/" }: { to?: "/" | "/browse" }) {
+export function Brand({ to = "/" }: { to?: "/" | "/board" | "/browse" | "/people" }) {
   return (
     <Link
       to={to}

@@ -45,6 +45,11 @@ export interface Profile {
   messagesUsedThisMonth?: number;
   profileViewsUsedThisMonth?: number;
   likesUsedToday?: number;
+  postsUsedToday?: number;
+  anonymousPostsUsedToday?: number;
+  newChatsUsedToday?: number;
+  anonymousMessagesUsedToday?: number;
+  searchVisible?: boolean;
   lastActive: number;
   preferences?: Preferences | null;
 }
@@ -55,6 +60,12 @@ export interface Conversation {
   lastMessage?: string;
   lastMessageAt?: number;
   other: Profile | null;
+  displayName: string;
+  anonymous?: boolean;
+  canReveal?: boolean;
+  incomingRequest?: boolean;
+  outgoingRequest?: boolean;
+  ignored?: boolean;
   unreadCount?: number;
 }
 

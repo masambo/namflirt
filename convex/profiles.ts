@@ -586,3 +586,17 @@ export const addPhoto = mutation({
     return url;
   },
 });
+
+export const setSearchVisibility = mutation({
+  args: { visible: v.boolean() },
+  handler: async (ctx, { visible }) => {
+    const userId = await requireClerkUserId(ctx);
+    const profile = await ctx.db
+      .query("profiles")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .unique();
+    if (!profile || !isProfileActive(profile))
+      throw new ConvexError("Your profile is not available.");
+    await ctx.db.patch(profile._id, { searchVisible: visible });
+  },
+});

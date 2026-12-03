@@ -20,12 +20,25 @@ export const list = query({
       .order("desc")
       .take(40);
     const items = await Promise.all(
-      notifications.map(async (notification) => ({
-        ...notification,
-        actor: await ctx.db.get(notification.actorProfileId),
-      })),
+      notifications.map(async (notification) => {
+        const anonymous = Boolean(notification.anonymous);
+        const actor = anonymous ? null : await ctx.db.get(notification.actorProfileId);
+        return {
+          _id: notification._id,
+          _creationTime: notification._creationTime,
+          type: notification.type,
+          conversationId: notification.conversationId,
+          messagePreview: notification.messagePreview,
+          read: notification.read,
+          createdAt: notification.createdAt,
+          anonymous,
+          anonymousLabel: notification.anonymousLabel,
+          actorProfileId: anonymous ? undefined : notification.actorProfileId,
+          actor,
+        };
+      }),
     );
-    const visibleItems = items.filter((item) => isProfileActive(item.actor));
+    const visibleItems = items.filter((item) => item.anonymous || isProfileActive(item.actor));
     return {
       items: visibleItems.slice(0, 20),
       unreadCount: visibleItems.filter((notification) => !notification.read).length,

@@ -7,7 +7,6 @@ import {
   Check,
   Crown,
   Eye,
-  Heart,
   MessageCircle,
   Sparkles,
   Star,
@@ -17,6 +16,7 @@ import {
 import { api } from "@/lib/api";
 import { BottomNav } from "@/components/BottomNav";
 import { PLAN_DEFINITIONS, resolvePlan, type PlanDefinition, type PlanId } from "@/lib/plans";
+import { BOARD_LIMITS } from "../../shared/board";
 import { seoHead } from "@/lib/seo";
 import type { Profile } from "@/lib/types";
 
@@ -25,15 +25,15 @@ export const Route = createFileRoute("/plans")({
     seoHead({
       title: "Dating Plans and Pricing in Namibia | namflirt.",
       description:
-        "Compare namflirt. dating plans for Namibia, from a free profile to Premium and VIP features for more likes, messages and profile visibility.",
+        "Compare namflirt. plans for Namibia. Reading the board stays free. Plans raise the daily limit on new chats and anonymous posts.",
       path: "/plans",
     }),
   component: Plans,
 });
 
 const unavailable = {
-  free: ["See who liked you", "Unlimited messages", "Boost profile", "Read receipts"],
-  premium: ["Profile boost", "Priority support", "VIP badge"],
+  free: ["Unlimited new chats", "Read receipts", "Higher anonymous limits"],
+  premium: ["Unlimited new chats", "Priority support"],
   vip: [],
 } satisfies Record<PlanId, string[]>;
 
@@ -49,13 +49,13 @@ function Plans() {
       window.history.back();
       return;
     }
-    void navigate({ to: viewer ? "/browse" : "/" });
+    void navigate({ to: viewer ? "/board" : "/" });
   }
 
   return (
     <div className={viewer ? "min-h-screen pb-24 lg:pb-0 lg:pl-60" : "min-h-screen"}>
       {viewer ? <BottomNav /> : null}
-      <main className="plans-page app-page page-width max-w-5xl overflow-x-hidden pb-28">
+      <main className="plans-page page-enter app-page page-width max-w-5xl overflow-x-hidden pb-28">
         <header className="flex items-start gap-3 py-6 sm:items-center sm:gap-4 md:py-8">
           <button type="button" onClick={goBack} className="icon-button" aria-label="Go back">
             <ArrowLeft className="h-4 w-4" />
@@ -117,9 +117,14 @@ function Plans() {
             )}
           />
           <UsageTile
-            icon={<Heart />}
-            label="Likes today"
-            value={limitText(current.limits.likesPerDay, viewer?.likesUsedToday)}
+            icon={<MessageCircle />}
+            label="New chats today"
+            value={limitText(
+              BOARD_LIMITS[current.id].newChatsPerDay,
+              viewer?.usageDay === new Date().toISOString().slice(0, 10)
+                ? viewer.newChatsUsedToday
+                : 0,
+            )}
           />
         </section>
       </main>
@@ -210,33 +215,25 @@ function PlanCard({
 }
 
 function featuresFor(plan: PlanDefinition) {
+  const limits = BOARD_LIMITS[plan.id];
+  const chats =
+    limits.newChatsPerDay === null ? "Unlimited new chats" : `${limits.newChatsPerDay} new chats a day`;
+  const anonymousPosts =
+    limits.anonymousPostsPerDay === null
+      ? "Unlimited anonymous posts"
+      : `${limits.anonymousPostsPerDay} anonymous posts a day`;
   if (plan.id === "free") {
-    return [
-      "10 messages per month",
-      "View up to 10 profiles",
-      "10 likes per day",
-      "Basic match suggestions",
-    ];
+    return ["Read and post on the board", chats, anonymousPosts, "10 messages per month"];
   }
   if (plan.id === "premium") {
-    return [
-      "100 messages per month",
-      "See who liked you",
-      "View up to 100 profiles",
-      "Unlimited likes",
-      "Advanced filters",
-      "Read receipts",
-    ];
+    return [chats, anonymousPosts, "100 messages per month", "Read receipts", "People search"];
   }
   return [
     "Everything in Premium",
+    "Unlimited new chats",
+    "Unlimited anonymous posts",
     "Unlimited messages",
-    "Unlimited profile views",
-    "Message anyone without matching",
-    "VIP badge on profile",
-    "Priority in search results",
-    "Priority support",
-    "Early access to new features",
+    "Read receipts",
   ];
 }
 

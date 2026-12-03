@@ -1,19 +1,19 @@
 import { Link, useLocation } from "@tanstack/react-router";
-import { Compass, Crown, Heart, MessageCircle, ShieldCheck, UserRound } from "lucide-react";
 import { useQuery } from "convex/react";
+import { Crown, LayoutGrid, MessageCircle, ShieldCheck, UserRound, Users } from "lucide-react";
 import { Brand } from "@/components/Brand";
 import { NotificationCenter } from "@/components/NotificationCenter";
 import { api } from "@/lib/api";
 
 const primaryTabs = [
-  { to: "/browse", label: "Discover", Icon: Compass },
-  { to: "/likes", label: "Likes", Icon: Heart },
+  { to: "/board", label: "Board", Icon: LayoutGrid },
+  { to: "/people", label: "People", Icon: Users },
   { to: "/messages", label: "Chats", Icon: MessageCircle },
 ] as const;
 
 const accountTabs = [
   { to: "/plans", label: "Plans", Icon: Crown },
-  { to: "/me", label: "Your profile", Icon: UserRound },
+  { to: "/me", label: "You", Icon: UserRound },
 ] as const;
 
 export function BottomNav() {
@@ -23,7 +23,7 @@ export function BottomNav() {
     <>
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col border-r border-white/8 bg-[#131311] px-3 py-4 lg:flex">
         <div className="px-2 pb-6 pt-1">
-          <Brand to="/browse" />
+          <Brand to="/board" />
         </div>
         <nav className="space-y-1" aria-label="Main navigation">
           {primaryTabs.map((tab) => (
@@ -54,16 +54,11 @@ export function BottomNav() {
         style={{ paddingBottom: "max(0.45rem, env(safe-area-inset-bottom))" }}
         aria-label="Main navigation"
       >
-        {primaryTabs.slice(0, 2).map((tab) => (
+        {primaryTabs.map((tab) => (
           <MobileLink key={tab.to} {...tab} active={isActive(pathname, tab.to)} />
         ))}
-        <MobileLink {...primaryTabs[2]} active={isActive(pathname, primaryTabs[2].to)} />
         <NotificationCenter variant="mobile" />
-        <MobileLink
-          {...accountTabs[1]}
-          active={isActive(pathname, accountTabs[1].to)}
-          label="You"
-        />
+        <MobileLink to="/me" label="You" Icon={UserRound} active={isActive(pathname, "/me")} />
       </nav>
     </>
   );
@@ -75,9 +70,9 @@ function DesktopLink({
   Icon,
   active,
 }: {
-  to: "/browse" | "/likes" | "/messages" | "/plans" | "/me" | "/admin";
+  to: "/board" | "/people" | "/messages" | "/plans" | "/me" | "/admin";
   label: string;
-  Icon: typeof Compass;
+  Icon: typeof LayoutGrid;
   active: boolean;
 }) {
   return (
@@ -94,16 +89,17 @@ function MobileLink({
   Icon,
   active,
 }: {
-  to: "/browse" | "/likes" | "/messages" | "/me";
+  to: "/board" | "/people" | "/messages" | "/me";
   label: string;
-  Icon: typeof Compass;
+  Icon: typeof LayoutGrid;
   active: boolean;
 }) {
   return (
-    <Link to={to} className={`mobile-nav-item ${active ? "text-primary" : "text-white/42"}`}>
-      <Icon className="h-[19px] w-[19px]" strokeWidth={active ? 2.5 : 1.8} />
+    <Link to={to} className={`mobile-nav-item ${active ? "text-primary" : "text-white/48"}`}>
+      <span className={`nav-icon-well ${active ? "nav-icon-well-active" : ""}`}>
+        <Icon className="h-[18px] w-[18px]" strokeWidth={active ? 2.5 : 1.8} />
+      </span>
       <span>{label}</span>
-      {active ? <span className="absolute top-0 h-0.5 w-5 rounded-full bg-primary" /> : null}
     </Link>
   );
 }

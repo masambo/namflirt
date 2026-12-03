@@ -111,6 +111,21 @@ test("reports can be resolved or dismissed even if a related profile is missing"
   assert.equal(tables.adminAudit.length, 2);
 });
 
+test("admin directory includes all members past 200 and searches by region", async () => {
+  const { ctx, tables, member } = fixture();
+  tables.profiles = Array.from({ length: 225 }, (_, index) => ({
+    ...member,
+    _id: `member-${index}`,
+    _creationTime: index,
+    region: index === 0 ? "Erongo" : "Khomas",
+  }));
+  assert.equal((await admin.members._handler(ctx, {})).length, 225);
+  assert.deepEqual(
+    (await admin.members._handler(ctx, { search: " ERONGO " })).map((profile) => profile._id),
+    ["member-0"],
+  );
+});
+
 function fixture(userId = "admin-user") {
   const member = {
     _id: "member",
@@ -146,7 +161,10 @@ function fixture(userId = "admin-user") {
       },
     ],
     preferences: [],
+    profileViews: [],
     conversations: [{ _id: "chat", userA: "other", userB: "member" }],
+    blocks: [],
+    posts: [],
     messages: [
       {
         _id: "message",

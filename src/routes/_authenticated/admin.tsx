@@ -24,6 +24,11 @@ import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 import { MemberActions } from "@/components/admin/MemberActions";
 import { VerificationQueue } from "@/components/admin/VerificationQueue";
+import {
+  filterAndSortMembers,
+  type MemberFilter,
+  type MemberSort,
+} from "../../../shared/adminMembers";
 export const Route = createFileRoute("/_authenticated/admin")({ component: AdminDashboard });
 
 type AdminTab = "overview" | "members" | "reports" | "verifications";
@@ -71,6 +76,8 @@ interface AdminReport {
   _id: string;
   reason: string;
   details?: string;
+  postId?: string;
+  postRemoved?: boolean;
   status: "open" | "resolved" | "dismissed";
   createdAt: number;
   resolvedAt?: number;
@@ -227,12 +234,40 @@ function Members() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<"all" | MemberStatus>("all");
   const [plan, setPlan] = useState<"all" | MemberPlan>("all");
+  const [verification, setVerification] = useState<MemberFilter>("all");
+  const [completion, setCompletion] = useState<MemberFilter>("all");
+  const [email, setEmail] = useState<MemberFilter>("all");
+  const [sort, setSort] = useState<MemberSort>("newest");
+  const [page, setPage] = useState(1);
   const deferredSearch = useDeferredValue(search);
   const members = useQuery(api.admin.members, {
     search: deferredSearch || undefined,
     status,
     plan,
   }) as AdminMember[] | undefined;
+  const filtered = filterAndSortMembers(members ?? [], { verification, completion, email, sort });
+  const pageSize = 25;
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const currentPage = Math.min(page, pageCount);
+  const visibleMembers = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const hasFilters = Boolean(
+    search ||
+    status !== "all" ||
+    plan !== "all" ||
+    verification !== "all" ||
+    completion !== "all" ||
+    email !== "all",
+  );
+
+  function resetFilters() {
+    setSearch("");
+    setStatus("all");
+    setPlan("all");
+    setVerification("all");
+    setCompletion("all");
+    setEmail("all");
+    setPage(1);
+  }
 
   return (
     <section className="admin-panel overflow-hidden">
@@ -242,35 +277,142 @@ function Members() {
             <p className="admin-label">Directory</p>
             <h2 className="mt-1 text-lg font-semibold">Member management</h2>
           </div>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <label className="relative min-w-0 sm:w-72">
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+            <label className="relative min-w-0 sm:w-72 sm:self-end">
               <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-white/30" />
               <span className="sr-only">Search members</span>
               <input
                 value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search name, email or town"
+                onChange={(event) => {
+                  setSearch(event.target.value);
+                  setPage(1);
+                }}
+                placeholder="Search name, email, town or region"
                 className="admin-input w-full pl-9"
               />
             </label>
             <FilterSelect
               label="Status"
               value={status}
-              onChange={(value) => setStatus(value as typeof status)}
-              options={["all", "active", "suspended"]}
+              onChange={(value) => {
+                setStatus(value as typeof status);
+                setPage(1);
+              }}
+              options={[{ value: "all", label: "All statuses" }, "active", "suspended"]}
             />
             <FilterSelect
               label="Plan"
               value={plan}
-              onChange={(value) => setPlan(value as typeof plan)}
-              options={["all", "free", "premium", "vip"]}
+              onChange={(value) => {
+                setPlan(value as typeof plan);
+                setPage(1);
+              }}
+              options={[{ value: "all", label: "All plans" }, "free", "premium", "vip"]}
             />
           </div>
         </div>
+        <div className="mt-4 flex flex-wrap items-end gap-3">
+          <FilterSelect
+            label="Verification"
+            value={verification}
+            onChange={(value) => {
+              setVerification(value as MemberFilter);
+              setPage(1);
+            }}
+            options={[
+              { value: "all", label: "All verification" },
+              { value: "yes", label: "Verified" },
+              { value: "no", label: "Unverified" },
+            ]}
+          />
+          <FilterSelect
+            label="Profile completion"
+            value={completion}
+            onChange={(value) => {
+              setCompletion(value as MemberFilter);
+              setPage(1);
+            }}
+            options={[
+              { value: "all", label: "All profiles" },
+              { value: "yes", label: "Complete" },
+              { value: "no", label: "Incomplete" },
+            ]}
+          />
+          <FilterSelect
+            label="Email address"
+            value={email}
+            onChange={(value) => {
+              setEmail(value as MemberFilter);
+              setPage(1);
+            }}
+            options={[
+              { value: "all", label: "All email addresses" },
+              { value: "yes", label: "Has email" },
+              { value: "no", label: "Missing email" },
+            ]}
+          />
+          <FilterSelect
+            label="Sort by"
+            value={sort}
+            onChange={(value) => {
+              setSort(value as MemberSort);
+              setPage(1);
+            }}
+            options={[
+              { value: "newest", label: "Newest first" },
+              { value: "oldest", label: "Oldest first" },
+              { value: "name-asc", label: "Name A–Z" },
+              { value: "name-desc", label: "Name Z–A" },
+              { value: "last-active", label: "Recently active" },
+              { value: "reports", label: "Most reports" },
+            ]}
+          />
+          {hasFilters ? (
+            <button type="button" onClick={resetFilters} className="admin-button-secondary">
+              Clear filters
+            </button>
+          ) : null}
+        </div>
+        {members !== undefined ? (
+          <p className="mt-4 text-xs text-white/45" role="status">
+            {filtered.length} matching {filtered.length === 1 ? "member" : "members"}
+          </p>
+        ) : null}
       </div>
       {members === undefined ? <SectionLoading label="Loading members" /> : null}
-      {members?.length ? <MemberTable members={members} /> : null}
-      {members && !members.length ? (
+      {members !== undefined && filtered.length > 0 ? (
+        <MemberTable members={visibleMembers} />
+      ) : null}
+      {members !== undefined && pageCount > 1 ? (
+        <nav
+          aria-label="Member pages"
+          className="flex flex-wrap items-center justify-between gap-3 border-t border-white/8 p-4"
+        >
+          <p className="text-xs text-white/45">
+            {(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, filtered.length)}{" "}
+            of {filtered.length} members · Page {currentPage} of {pageCount}
+          </p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              className="admin-button-secondary disabled:cursor-not-allowed disabled:opacity-40"
+              disabled={currentPage === 1}
+              onClick={() => setPage(currentPage - 1)}
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              className="admin-button-secondary disabled:cursor-not-allowed disabled:opacity-40"
+              disabled={currentPage === pageCount}
+              onClick={() => setPage(currentPage + 1)}
+            >
+              Next
+            </button>
+          </div>
+        </nav>
+      ) : null}
+      {members && !filtered.length ? (
         <EmptyState
           Icon={Search}
           title="No members found"
@@ -285,6 +427,7 @@ function Reports() {
   const [status, setStatus] = useState<"all" | "open" | "resolved" | "dismissed">("open");
   const reports = useQuery(api.admin.reports, { status }) as AdminReport[] | undefined;
   const resolveReport = useMutation(api.admin.resolveReport);
+  const removePost = useMutation(api.admin.removePost);
 
   async function updateReport(reportId: string, next: "resolved" | "dismissed") {
     try {
@@ -349,6 +492,14 @@ function Reports() {
                   >
                     <Check className="h-3.5 w-3.5" /> Resolve
                   </button>
+                  {report.postId && !report.postRemoved ? (
+                    <button
+                      onClick={() => void removePost({ postId: report.postId })}
+                      className="admin-button-secondary"
+                    >
+                      Remove post
+                    </button>
+                  ) : null}
                 </div>
               ) : (
                 <p className="text-right text-xs text-white/30">
@@ -380,6 +531,7 @@ function MemberTable({ members }: { members: AdminMember[] }) {
               <th className="px-5 py-3">Member</th>
               <th className="px-4 py-3">Status</th>
               <th className="px-4 py-3">Plan</th>
+              <th className="px-4 py-3">Joined</th>
               <th className="px-4 py-3">Last active</th>
               <th className="px-4 py-3">Reports</th>
               <th className="px-5 py-3 text-right">Actions</th>
@@ -396,6 +548,9 @@ function MemberTable({ members }: { members: AdminMember[] }) {
                 </td>
                 <td className="px-4 py-3.5">
                   <PlanBadge plan={member.plan} />
+                </td>
+                <td className="px-4 py-3.5 text-xs text-white/45">
+                  {formatDate(member._creationTime)}
                 </td>
                 <td className="px-4 py-3.5 text-xs text-white/45">
                   {relativeTime(member.lastActive)}
@@ -419,6 +574,7 @@ function MemberTable({ members }: { members: AdminMember[] }) {
             <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-white/35">
               <StatusBadge status={member.status} />
               <PlanBadge plan={member.plan} />
+              <span>Joined {formatDate(member._creationTime)}</span>
               <span>Active {relativeTime(member.lastActive)}</span>
               {member.reportCount ? (
                 <span className="text-amber-200">{member.reportCount} reports</span>
@@ -587,19 +743,23 @@ function FilterSelect({
   label: string;
   value: string;
   onChange: (value: string) => void;
-  options: string[];
+  options: Array<string | { value: string; label: string }>;
 }) {
   return (
-    <label>
-      <span className="sr-only">{label}</span>
+    <label className="flex min-w-0 flex-col gap-1.5 text-xs text-white/45">
+      <span>{label}</span>
       <select
         value={value}
         onChange={(event) => onChange(event.target.value)}
         className="admin-input min-w-32 capitalize"
       >
         {options.map((option) => (
-          <option key={option} value={option} className="bg-[#191917] capitalize text-white">
-            {option}
+          <option
+            key={typeof option === "string" ? option : option.value}
+            value={typeof option === "string" ? option : option.value}
+            className="bg-[#191917] capitalize text-white"
+          >
+            {typeof option === "string" ? option : option.label}
           </option>
         ))}
       </select>
@@ -648,7 +808,7 @@ function AdminDenied() {
         <p className="mx-auto mt-2 max-w-sm text-sm text-white/40">
           This area is only available to authorized namflirt. team members.
         </p>
-        <Link to="/browse" className="admin-button-primary mt-6">
+        <Link to="/board" className="admin-button-primary mt-6">
           Return to discover <ChevronRight className="h-3.5 w-3.5" />
         </Link>
       </div>
