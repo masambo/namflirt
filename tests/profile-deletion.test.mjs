@@ -23,6 +23,7 @@ const admin = await import("../convex/admin.ts");
 const profiles = await import("../convex/profiles.ts");
 const conversations = await import("../convex/conversations.ts");
 const posts = await import("../convex/posts.ts");
+const people = await import("../convex/people.ts");
 const likes = await import("../convex/likes.ts");
 const notifications = await import("../convex/notifications.ts");
 const verification = await import("../convex/verification.ts");
@@ -201,6 +202,10 @@ function fixture(userId = "admin-user") {
         const query = {
           withIndex(name, predicate) {
             const index = {
+              gte(field, value) {
+                rows = rows.filter((row) => row[field] >= value);
+                return index;
+              },
               eq(field, value) {
                 rows = rows.filter((row) => row[field] === value);
                 return index;
@@ -254,6 +259,25 @@ test("the anonymous choice carries from a new request into the chat and notifica
   const before = structuredClone(tables);
   assert.equal((await conversations.request._handler(ctx, { ...args, anonymous: false })).status, "already_anonymous");
   assert.deepEqual(tables, before);
+});
+
+test("People shows shared interests and only quotes a visible member's live named post", async () => {
+  const { ctx, member, tables } = fixture("member-user");
+  member.hobbies = ["Music"];
+  const other = tables.profiles[1];
+  Object.assign(other, { dateOfBirth: "1992-01-01", hobbies: ["Hiking", "Music"], languages: [] });
+  const now = Date.now();
+  const named = { _id: "public", authorProfileId: other._id, anonymous: false, createdAt: now-10, expiresAt: now+10000, body: "Who plays guitar?", chip: "general", town: "Rundu" };
+  tables.posts.push(named, { ...named, _id: "anon", body: "Private identity", anonymous: true, createdAt: now },
+    { ...named, _id: "expired", expiresAt: now-1, createdAt: now });
+  const [result] = await people.search._handler(ctx, { query: "hiking", sharedInterestsOnly: true });
+  assert.equal(result.livePost.id, "public");
+  assert.equal(result.livePost.body, named.body);
+  assert.deepEqual(result.interests[0], { label: "Music", shared: true });
+  member.hobbies = [];
+  assert.deepEqual(await people.search._handler(ctx, { sharedInterestsOnly: true }), []);
+  other.searchVisible = false;
+  assert.deepEqual(await people.search._handler(ctx, {}), []);
 });
 
 test("board posts accept free text without a tag and preserve the optional preset", async () => {

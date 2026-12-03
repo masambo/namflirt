@@ -13,6 +13,7 @@ export function FirstMessageDialog({
   open,
   title,
   description,
+  starter,
   anonymous,
   busy,
   onOpenChange,
@@ -22,6 +23,7 @@ export function FirstMessageDialog({
   open: boolean;
   title: string;
   description: string;
+  starter?: string;
   anonymous: boolean;
   busy: boolean;
   onOpenChange: (open: boolean) => void;
@@ -48,6 +50,16 @@ export function FirstMessageDialog({
             {anonymous ? "Your name is hidden" : "Your name is visible"}
           </span>
         </div>
+        {starter && !text && (
+          <button
+            type="button"
+            onClick={() => setText(starter)}
+            className="rounded-lg border border-white/15 px-3 py-2 text-left text-sm text-white/75 hover:bg-white/5"
+          >
+            <span className="block text-xs text-primary">Use this opener</span>
+            {starter}
+          </button>
+        )}
         <textarea
           aria-label="First message"
           value={text}

@@ -22,7 +22,8 @@ interface Person {
   bio?: string;
   photo?: string;
   verified: boolean;
-  livePost: { town: string; chipLabel: string } | null;
+  interests?: { label: string; shared: boolean }[];
+  livePost: { id: string; town: string; chipLabel: string; body: string; expiresAt: number } | null;
 }
 
 interface ActionResult {
@@ -42,6 +43,7 @@ const ages = [
 function People() {
   const navigate = useNavigate();
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [sharedOnly, setSharedOnly] = useState(false);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 30_000);
@@ -61,6 +63,7 @@ function People() {
     Boolean,
   ).length;
   const request = useMutation(api.conversations.request);
+  const reply = useMutation(api.posts.reply);
   const range = ages.find((item) => item.id === age) ?? ages[0];
   const people = useQuery(api.people.search, {
     query: deferred || undefined,
@@ -70,6 +73,7 @@ function People() {
     language: language || undefined,
     chip: chip || undefined,
     town: town || undefined,
+    sharedInterestsOnly: sharedOnly || undefined,
   }) as Person[] | undefined;
 
   useEffect(() => {
@@ -81,11 +85,11 @@ function People() {
     if (!target) return;
     setSending(true);
     try {
-      const result = (await request({
-        profileId: target._id,
-        body: text,
-        anonymous,
-      })) as ActionResult;
+      const result = (
+        target.livePost?.id
+          ? await reply({ postId: target.livePost.id, body: text, anonymous })
+          : await request({ profileId: target._id, body: text, anonymous })
+      ) as ActionResult;
       const error = actionError(result);
       if (error) {
         toast.error(error.title, { description: error.description });
@@ -113,7 +117,7 @@ function People() {
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search name or town"
+              placeholder="Name, town or interest"
               className="field-input h-12 w-full rounded-full pl-11"
             />
           </label>
@@ -192,7 +196,23 @@ function People() {
           </div>
         </div>
       </header>
-      <h2 className="mb-3 text-sm font-semibold text-white/70">Recently active</h2>
+      <div
+        role="group"
+        aria-label="Browse people"
+        className="mb-4 flex gap-1 border-b border-white/10"
+      >
+        {["Recently active", "Interests in common"].map((label, i) => (
+          <button
+            key={label}
+            type="button"
+            aria-pressed={sharedOnly === Boolean(i)}
+            onClick={() => setSharedOnly(Boolean(i))}
+            className="min-h-11 border-b-2 border-transparent px-3 text-sm font-semibold text-white/55 aria-pressed:border-primary aria-pressed:text-white"
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       <div className="grid gap-2.5 sm:grid-cols-2">
         {!people
           ? Array.from({ length: 4 }).map((_, index) => (
@@ -201,21 +221,22 @@ function People() {
           : null}
         {people?.map((person) => {
           const ageYears = calcAge(person.dateOfBirth);
+          const post = person.livePost && person.livePost.expiresAt > now ? person.livePost : null;
           return (
             <article
               key={person._id}
-              className="flex min-w-0 items-center gap-3 rounded-2xl border border-white/10 bg-[#1a1a17] p-4"
+              className="flex min-w-0 flex-col gap-3 rounded-2xl border border-white/10 bg-[#1c1a19] p-4 sm:p-5"
             >
               <Link
                 to="/profile/$id"
                 params={{ id: person._id }}
-                className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                className="flex min-w-0 items-center gap-4 rounded-xl text-left"
               >
                 <div className="relative shrink-0">
                   <MemberAvatar
                     src={person.photo}
                     name={person.displayName}
-                    className="size-12 shrink-0 rounded-full"
+                    className="size-16 shrink-0 rounded-xl"
                   />
                   {isOnline(person.lastActive, now) && (
                     <span
@@ -242,46 +263,84 @@ function People() {
                   >
                     {presenceLabel(person.lastActive, now)}
                   </span>
-                  {person.bio ? (
-                    <span className="mt-1 line-clamp-2 text-sm leading-snug text-white/60">
-                      {person.bio}
-                    </span>
-                  ) : null}
-                  {person.livePost ? (
-                    <span className="mt-1 block truncate text-xs font-medium text-primary">
-                      {person.livePost.chipLabel} · {person.livePost.town}
-                    </span>
-                  ) : null}
                 </span>
               </Link>
+              {post ? (
+                <div className="rounded-xl bg-[#eee3d5] px-4 py-3 text-[#392d28]">
+                  <p className="mb-1 text-xs font-semibold text-[#785343]">
+                    {post.chipLabel} · {post.town}
+                  </p>
+                  <p className="line-clamp-4 whitespace-pre-line break-words font-serif text-xl leading-snug">
+                    {post.body || "Shared a photo on the board."}
+                  </p>
+                </div>
+              ) : (
+                person.bio && (
+                  <p className="line-clamp-3 break-words font-serif text-xl leading-snug text-[#ebe1d6]">
+                    {person.bio}
+                  </p>
+                )
+              )}
+              {Boolean(person.interests?.length) && (
+                <ul aria-label="Interests" className="flex flex-wrap gap-1.5">
+                  {person.interests?.map(({ label, shared }) => (
+                    <li
+                      key={label}
+                      className={`rounded-full px-2.5 py-1 text-xs ${shared ? "bg-primary/12 text-[#ffa4c0]" : "bg-white/6 text-white/75"}`}
+                    >
+                      {shared ? `Both into ${label}` : label}
+                    </li>
+                  ))}
+                </ul>
+              )}
               <button
                 type="button"
                 onClick={() => {
                   setAnonymous(false);
-                  setTarget(person);
+                  setTarget({ ...person, livePost: post });
                 }}
                 aria-label={`Message ${person.displayName}`}
                 title={`Message ${person.displayName}`}
-                className="tap ml-auto grid size-11 shrink-0 place-items-center rounded-full bg-primary/12 text-primary hover:bg-primary/20"
+                className="tap mt-auto inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/12 text-sm font-semibold hover:bg-white/6"
               >
-                <MessageCircle className="size-5" />
+                <MessageCircle className="size-4 text-primary" />{" "}
+                {post ? "Reply to post" : "Say hello"}
               </button>
             </article>
           );
         })}
         {people && !people.length ? (
           <div className="rounded-[1.6rem] border border-white/10 px-6 py-12 text-center sm:col-span-2">
-            <h2 className="text-xl font-semibold">No one matches that search.</h2>
+            <h2 className="text-xl font-semibold">
+              {sharedOnly ? "No shared interests here yet." : "No one matches that search."}
+            </h2>
             <p className="mt-2 text-sm text-white/40">
-              Hidden profiles stay off this list. Try another town or clear a filter.
+              {sharedOnly
+                ? "Add interests to your profile or browse recently active people."
+                : "Try another town, name or interest."}
             </p>
+            {sharedOnly && (
+              <Link to="/edit-profile" className="button-ghost mt-3">
+                Edit interests
+              </Link>
+            )}
           </div>
         ) : null}
       </div>
       <FirstMessageDialog
+        key={target?._id ?? "closed"}
         open={Boolean(target)}
         title={target ? `Message ${target.displayName}` : "Message"}
-        description="A first message lands in their requests."
+        description={
+          target?.livePost?.body
+            ? `Replying to “${target.livePost.body}”`
+            : "A first message lands in their requests."
+        }
+        starter={
+          !target?.livePost && target?.interests?.[0]
+            ? `What got you into ${target.interests[0].label.toLowerCase()}?`
+            : undefined
+        }
         anonymous={anonymous}
         busy={sending}
         onAnonymousChange={setAnonymous}
