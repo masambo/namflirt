@@ -228,6 +228,33 @@ function fixture(userId = "admin-user") {
   return { ctx, tables, member };
 }
 
+test("an anonymous first message never lands in a named thread, including pending or ignored requests", async () => {
+  for (const status of [undefined, "active", "request", "ignored"]) {
+    const { ctx, tables, member } = fixture("member-user");
+    member.dateOfBirth = "1992-01-01";
+    Object.assign(tables.conversations[0], { userA: "member", userB: "other", status, requestedBy: "other" });
+    const before = structuredClone(tables);
+    const result = await conversations.request._handler(ctx, { profileId: "other", anonymous: true, body: "Hello" });
+    assert.equal(result.status, "already_named");
+    assert.deepEqual(tables, before);
+  }
+});
+
+test("the anonymous choice carries from a new request into the chat and notification", async () => {
+  const { ctx, tables, member } = fixture("member-user");
+  member.dateOfBirth = "1992-01-01";
+  tables.conversations.length = 0;
+  const args = { profileId: "other", anonymous: true, body: "Hello" };
+  const result = await conversations.request._handler(ctx, args);
+  assert.equal(result.status, "ready");
+  assert.equal(tables.conversations[0].anonymousSender, member._id);
+  assert.equal(tables.notifications.at(-1).anonymous, true);
+  assert.equal((await conversations.withProfile._handler(ctx, { profileId: "other" })).sendingAnonymously, true);
+  const before = structuredClone(tables);
+  assert.equal((await conversations.request._handler(ctx, { ...args, anonymous: false })).status, "already_anonymous");
+  assert.deepEqual(tables, before);
+});
+
 test("members can request verification, with no duplicate pending requests or public selfie data", async () => {
   const { ctx, tables, member } = fixture("member-user");
   ctx.storage = { getUrl: async () => "private-selfie" };

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AnonymousSwitch } from "@/components/AnonymousSwitch";
 import {
   Dialog,
   DialogContent,
@@ -13,7 +14,6 @@ export function FirstMessageDialog({
   title,
   description,
   anonymous,
-  showAnonymousToggle = true,
   busy,
   onOpenChange,
   onAnonymousChange,
@@ -23,7 +23,6 @@ export function FirstMessageDialog({
   title: string;
   description: string;
   anonymous: boolean;
-  showAnonymousToggle?: boolean;
   busy: boolean;
   onOpenChange: (open: boolean) => void;
   onAnonymousChange: (anonymous: boolean) => void;
@@ -43,7 +42,14 @@ export function FirstMessageDialog({
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription className="text-white/45">{description}</DialogDescription>
         </DialogHeader>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <AnonymousSwitch checked={anonymous} onChange={onAnonymousChange} disabled={busy} />
+          <span className="text-xs text-white/65" aria-live="polite">
+            {anonymous ? "Your name is hidden" : "Your name is visible"}
+          </span>
+        </div>
         <textarea
+          aria-label="First message"
           value={text}
           onChange={(event) => setText(event.target.value)}
           maxLength={1000}
@@ -51,17 +57,6 @@ export function FirstMessageDialog({
           placeholder="Say hello"
           className="field-input mt-2 min-h-28 w-full resize-none rounded-2xl px-4 py-3"
         />
-        {showAnonymousToggle ? (
-          <button
-            type="button"
-            onClick={() => onAnonymousChange(!anonymous)}
-            className={`tap mt-3 rounded-full border px-3 py-2 text-xs font-semibold ${
-              anonymous ? "border-primary bg-primary/15 text-white" : "border-white/10 text-white/55"
-            }`}
-          >
-            {anonymous ? "Sending anonymously" : "Send as yourself"}
-          </button>
-        ) : null}
         <DialogFooter className="mt-4">
           <button
             type="button"
@@ -69,7 +64,7 @@ export function FirstMessageDialog({
             onClick={() => onSend(text.trim())}
             className="button-primary w-full justify-center disabled:opacity-40"
           >
-            {busy ? "Sending…" : "Send"}
+            {busy ? "Sending…" : anonymous ? "Send anonymously" : "Send message"}
           </button>
         </DialogFooter>
       </DialogContent>

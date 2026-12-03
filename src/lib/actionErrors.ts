@@ -34,6 +34,18 @@ export function actionError(result: { status: string; kind?: string; limit?: num
     };
   }
   const copy: Record<string, { title: string; description: string }> = {
+    already_named: {
+      title: "Message not sent",
+      description: "Your name is already visible in this chat. Turn off Anonymous to send with your name.",
+    },
+    already_anonymous: {
+      title: "Message not sent",
+      description: "You are anonymous in this chat. Turn on Anonymous to send, or use Reveal me in the chat to share your name.",
+    },
+    chat_unavailable: {
+      title: "Chat unavailable",
+      description: "This conversation can no longer receive requests.",
+    },
     phone: {
       title: "Leave the number out",
       description: "Phone numbers belong in a private message.",

@@ -18,7 +18,7 @@ import { formatLocation } from "@/lib/location";
 import { resolvePlan } from "@/lib/plans";
 import type { Profile } from "@/lib/types";
 import { Brand } from "@/components/Brand";
-import { PhotoCover } from "@/components/MemberPhoto";
+import { ProfileAlbum } from "@/components/ProfileAlbum";
 import { VerificationCard } from "@/components/VerificationCard";
 import { InstallApp } from "@/components/InstallApp";
 import { Switch } from "@/components/ui/switch";
@@ -57,8 +57,8 @@ function Me() {
       <div className="space-y-4">
         <section className="overflow-hidden rounded-[1.6rem] border border-white/10 bg-[#1a1a17]">
           <div className="grid md:grid-cols-[17rem_minmax(0,1fr)]">
-            <div className="relative h-72 md:h-auto md:min-h-[16rem]">
-              <PhotoCover src={profile.photos[0]} name={profile.displayName} alt={profile.displayName} />
+            <div className="h-72 min-w-0 sm:h-80">
+              <ProfileAlbum photos={profile.photos} name={profile.displayName} />
             </div>
             <div className="flex min-w-0 flex-col justify-center p-5 sm:p-7">
               <div className="flex min-w-0 items-center gap-2">

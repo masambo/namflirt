@@ -1,16 +1,10 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
-import type React from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
-import {
-  ArrowLeft,
-  BadgeCheck,
-  ChevronLeft,
-  ChevronRight,
-  Flag,
-  MapPin,
-  MessageCircle,
-} from "lucide-react";
+import { ArrowLeft, BadgeCheck, MapPin, MessageCircle } from "lucide-react";
+import { AnonymousSwitch } from "@/components/AnonymousSwitch";
+import { ProfileAlbum } from "@/components/ProfileAlbum";
+import { MemberActionsMenu } from "@/components/MemberActionsMenu";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { FirstMessageDialog } from "@/components/FirstMessageDialog";
@@ -35,11 +29,22 @@ type ProfileLoadResult =
   | { status: "plan_limit"; plan: string; limit: number }
   | { status: "profile_required" | "not_found" };
 type ReportReason = "fake_profile" | "harassment" | "spam" | "inappropriate" | "other";
-type ActionResult = { status: string; kind?: string; limit?: number | null; conversationId?: string };
+type ActionResult = {
+  status: string;
+  kind?: string;
+  limit?: number | null;
+  conversationId?: string;
+};
 
 function ProfileView() {
   const { id } = Route.useParams();
+  return <MemberProfile key={id} id={id} />;
+}
+
+function MemberProfile({ id }: { id: string }) {
   const navigate = useNavigate();
+  const [showAbout, setShowAbout] = useState(false);
+  const viewer = useQuery(api.profiles.viewer, {}) as Profile | null | undefined;
   const [target, setTarget] = useState<Profile | null>(null);
   const [loadIssue, setLoadIssue] = useState<ProfileLoadIssue | null>(null);
   const [messageOpen, setMessageOpen] = useState(false);
@@ -50,13 +55,9 @@ function ProfileView() {
   const [reportDetails, setReportDetails] = useState("");
   const [reporting, setReporting] = useState(false);
   const livePost = useQuery(api.posts.forProfile, { profileId: id }) as
-    | { town: string; chipLabel: string }
-    | null
-    | undefined;
+    { town: string; chipLabel: string } | null | undefined;
   const existing = useQuery(api.conversations.withProfile, { profileId: id }) as
-    | { conversationId: string; incomingRequest: boolean; active: boolean }
-    | null
-    | undefined;
+    { conversationId: string; sendingAnonymously?: boolean } | null | undefined;
   const viewProfile = useMutation(api.profiles.viewProfile);
   const requestConversation = useMutation(api.conversations.request);
   const blockProfile = useMutation(api.blocks.blockProfile);
@@ -93,12 +94,11 @@ function ProfileView() {
       </div>
     );
 
-  function openMessage(anonymous: boolean) {
-    if (existing?.conversationId && (existing.active || existing.incomingRequest)) {
+  function openMessage() {
+    if (existing?.conversationId) {
       void navigate({ to: "/messages/$id", params: { id: existing.conversationId } });
       return;
     }
-    setMessageAnonymous(anonymous);
     setMessageOpen(true);
   }
 
@@ -147,96 +147,57 @@ function ProfileView() {
     }
   }
 
+  const self = viewer?._id === id;
+  const age = calcAge(target.dateOfBirth);
+  const identity = (
+    <>
+      <div className="flex items-baseline gap-2">
+        <h1 className="min-w-0 text-balance break-words font-serif text-[clamp(2.1rem,6vw,4.75rem)] leading-none tracking-[-.045em]">
+          {target.displayName}
+          {age ? <span className="ml-2 font-sans text-[.42em] font-medium">{age}</span> : null}
+        </h1>
+        {target.verified && (
+          <BadgeCheck
+            aria-label="Verified profile"
+            className="size-5 shrink-0 self-center fill-primary text-black"
+          />
+        )}
+      </div>
+      <p className="mt-2 flex items-center gap-1.5 text-sm text-white/85">
+        <MapPin className="size-4 shrink-0" />
+        {formatLocation(target)}
+      </p>
+    </>
+  );
   return (
     <>
-      <main className="page-enter app-page page-width max-w-3xl pb-28 pt-4 md:pt-8">
-        <Link to="/people" className="button-ghost">
-          <ArrowLeft className="h-4 w-4" /> People
-        </Link>
-        <article className="mt-4 overflow-hidden rounded-[1.6rem] border border-white/10 bg-[#1a1a17]">
-          <div className="grid md:grid-cols-[17rem_minmax(0,1fr)]">
-            <div className="relative h-80 md:h-auto md:min-h-[22rem]">
-              <ProfilePhotoGallery photos={target.photos} name={target.displayName} />
-            </div>
-            <div className="flex min-w-0 flex-col justify-center p-5 sm:p-7">
-              <div className="flex min-w-0 items-center gap-2">
-                <h1 className="min-w-0 truncate text-3xl font-semibold tracking-[-.045em] sm:text-4xl">
-                  {target.displayName}
-                  {calcAge(target.dateOfBirth) ? `, ${calcAge(target.dateOfBirth)}` : ""}
-                </h1>
-                {target.verified ? (
-                  <BadgeCheck className="h-6 w-6 shrink-0 fill-primary text-black" />
-                ) : null}
-              </div>
-              <p className="mt-2 flex items-center gap-1.5 text-sm text-white/55">
-                <MapPin className="h-4 w-4 shrink-0 text-primary" /> {formatLocation(target)}
-              </p>
-              {livePost ? (
-                <p className="mt-3">
-                  <span className="rounded-full bg-primary px-2.5 py-1 text-xs font-semibold text-white">
-                    {livePost.chipLabel}
-                  </span>
-                  <span className="ml-2 text-sm text-white/45">Posted in {livePost.town}</span>
-                </p>
-              ) : (
-                <p className="mt-3 text-sm text-white/35">No post on the board today.</p>
-              )}
-              <div className="mt-6 grid grid-cols-2 gap-2">
-                <button
-                  onClick={() => openMessage(false)}
-                  className="tap inline-flex h-11 min-w-0 items-center justify-center gap-2 rounded-full bg-primary px-3 text-sm font-semibold text-white"
-                >
-                  <MessageCircle className="h-4 w-4" /> Message
-                </button>
-                <button
-                  onClick={() => openMessage(true)}
-                  className="tap inline-flex h-11 min-w-0 items-center justify-center rounded-full border border-white/15 px-3 text-sm font-semibold text-white/80"
-                >
-                  Anonymous
-                </button>
-              </div>
-            </div>
+      <main className="member-profile mx-auto grid min-w-0 max-w-6xl grid-rows-[auto_minmax(0,1fr)_auto] px-3 md:px-6">
+        <header className="flex items-center justify-between gap-2 py-1 md:py-2">
+          <Link to="/people" aria-label="Back to People" className="icon-button">
+            <ArrowLeft className="size-5" />
+          </Link>
+          <div
+            className="flex items-center gap-1 rounded-full border border-white/10 p-1 md:hidden"
+            aria-label="Profile view"
+            role="group"
+          >
+            {["Photos", "About"].map((label, i) => (
+              <button
+                type="button"
+                key={label}
+                aria-pressed={showAbout === Boolean(i)}
+                onClick={() => setShowAbout(Boolean(i))}
+                className="rounded-full px-4 py-2 text-sm font-semibold text-white/60 aria-pressed:bg-white/12 aria-pressed:text-white"
+              >
+                {label}
+              </button>
+            ))}
           </div>
-        </article>
-        <section className="mt-4 space-y-4">
-          <ProfileSection label="About">
-            <p className="text-lg leading-relaxed text-white/80">
-              {target.bio || "Still writing their story."}
-            </p>
-          </ProfileSection>
-          <ProfileSection label="Details">
-            <div className="grid gap-2 sm:grid-cols-2">
-              <Detail label="Looking for" value={target.relationshipGoal} />
-              <Detail label="Culture" value={target.tribe} />
-              <Detail label="Languages" value={target.languages.join(", ")} />
-              <Detail label="Work" value={target.occupation} />
-              <Detail label="Education" value={target.education} />
-              <Detail label="Faith" value={target.religion} />
-            </div>
-          </ProfileSection>
-          {target.hobbies.length ? (
-            <ProfileSection label="Into">
-              <div className="flex flex-wrap gap-2">
-                {target.hobbies.map((hobby) => (
-                  <span
-                    className="rounded-full bg-white/8 px-3 py-1.5 text-xs font-semibold text-white/75"
-                    key={hobby}
-                  >
-                    {hobby}
-                  </span>
-                ))}
-              </div>
-            </ProfileSection>
-          ) : null}
-          <div className="flex gap-4 px-1">
-            <button
-              onClick={() => setReportOpen(true)}
-              className="inline-flex items-center gap-2 py-2 text-xs font-semibold text-white/35 transition hover:text-red-300"
-            >
-              <Flag className="h-3.5 w-3.5" /> Report
-            </button>
-            <button
-              onClick={async () => {
+          {!self ? (
+            <MemberActionsMenu
+              label="Profile options"
+              onReport={() => setReportOpen(true)}
+              onBlock={async () => {
                 const result = (await blockProfile({ profileId: id })) as ActionResult;
                 const error = actionError(result);
                 if (error) toast.error(error.title, { description: error.description });
@@ -245,19 +206,90 @@ function ProfileView() {
                   await navigate({ to: "/people" });
                 }
               }}
-              className="inline-flex items-center gap-2 py-2 text-xs font-semibold text-white/35 transition hover:text-white"
-            >
-              Block
-            </button>
+            />
+          ) : (
+            <span className="size-11" />
+          )}
+        </header>
+        <article className="grid min-h-0 overflow-hidden rounded-2xl border border-white/10 bg-[#1b1919] md:grid-cols-[minmax(0,1.25fr)_minmax(17rem,1fr)]">
+          <div className={`min-h-0 min-w-0 ${showAbout ? "hidden md:block" : ""}`}>
+            <ProfileAlbum photos={target.photos} name={target.displayName} caption={identity} />
           </div>
-        </section>
+          <section
+            aria-label="About this member"
+            className={`min-h-0 overflow-y-auto overscroll-contain p-5 md:block md:border-l md:border-white/10 md:p-8 ${showAbout ? "" : "hidden"}`}
+          >
+            <div className="mb-5 md:hidden">{identity}</div>
+            <h2 className="mb-3 font-serif text-3xl tracking-tight">About</h2>
+            {target.bio && (
+              <p className="whitespace-pre-line break-words text-[1.05rem] leading-relaxed text-white/85">
+                {target.bio}
+              </p>
+            )}
+            {livePost && (
+              <p className="my-4 inline-flex rounded-full bg-primary/12 px-3 py-1.5 text-sm text-primary">
+                {livePost.chipLabel} · {livePost.town}
+              </p>
+            )}
+            <dl className="mt-4 divide-y divide-white/10">
+              <Detail label="Looking for" value={target.relationshipGoal} />
+              <Detail label="Culture" value={target.tribe} />
+              <Detail label="Languages" value={target.languages.join(", ")} />
+              <Detail label="Work" value={target.occupation} />
+              <Detail label="Education" value={target.education} />
+              <Detail label="Faith" value={target.religion} />
+            </dl>
+            {target.hobbies.length > 0 && (
+              <div className="mt-5">
+                <h3 className="text-xs font-semibold text-white/60">Interests</h3>
+                <ul className="mt-2 flex flex-wrap gap-1.5">
+                  {target.hobbies.map((hobby) => (
+                    <li
+                      key={hobby}
+                      className="rounded-full border border-white/15 px-3 py-1 text-sm"
+                    >
+                      {hobby}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </section>
+        </article>
+        <div className="flex items-center justify-end gap-2 py-2.5 md:py-4">
+          {self ? (
+            <Link to="/edit-profile" className="button-ghost">
+              Edit profile
+            </Link>
+          ) : (
+            <>
+              {(existing === null || existing?.sendingAnonymously !== undefined) && (
+                <div title={existing ? "Identity used in your existing chat" : undefined}>
+                  <AnonymousSwitch checked={existing?.sendingAnonymously ?? messageAnonymous} disabled={Boolean(existing)} onChange={setMessageAnonymous} />
+                </div>
+              )}
+              <button
+                type="button"
+                disabled={existing === undefined}
+                onClick={openMessage}
+                className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-3 text-sm font-bold text-black disabled:opacity-50 md:flex-none md:min-w-44"
+              >
+                <MessageCircle className="size-4 shrink-0" />
+                {existing ? "Open chat" : messageAnonymous ? "Message anonymously" : "Message"}
+              </button>
+            </>
+          )}
+        </div>
       </main>
       <FirstMessageDialog
         open={messageOpen}
-        title={messageAnonymous ? `Message ${target.displayName} anonymously` : `Message ${target.displayName}`}
+        title={
+          messageAnonymous
+            ? `Message ${target.displayName} anonymously`
+            : `Message ${target.displayName}`
+        }
         description="A first message lands in their requests."
         anonymous={messageAnonymous}
-        showAnonymousToggle={false}
         busy={messaging}
         onAnonymousChange={setMessageAnonymous}
         onOpenChange={setMessageOpen}
@@ -328,84 +360,6 @@ function ProfileView() {
   );
 }
 
-function ProfilePhotoGallery({ photos, name }: { photos: string[]; name: string }) {
-  const scroller = useRef<HTMLDivElement>(null);
-  const [active, setActive] = useState(0);
-  const visiblePhotos = photos.length ? photos : [""];
-
-  function goTo(index: number) {
-    const next = Math.max(0, Math.min(visiblePhotos.length - 1, index));
-    scroller.current?.scrollTo({ left: scroller.current.clientWidth * next, behavior: "smooth" });
-    setActive(next);
-  }
-
-  return (
-    <div className="absolute inset-0">
-      <div
-        ref={scroller}
-        onScroll={(event) => {
-          const width = event.currentTarget.clientWidth;
-          if (width) setActive(Math.round(event.currentTarget.scrollLeft / width));
-        }}
-        className="flex h-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        aria-label={`${name}'s photos`}
-      >
-        {visiblePhotos.map((photo, index) => (
-          <div key={photo || "empty"} className="relative h-full min-w-full snap-center">
-            {photo ? (
-              <img
-                src={photo}
-                alt={`${name}, photo ${index + 1}`}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <div className="grid h-full place-items-center bg-[radial-gradient(circle_at_30%_18%,rgba(255,79,135,.42),transparent_48%),linear-gradient(165deg,#3a2a32,#141412)]">
-                <span className="text-7xl font-semibold tracking-[-.06em] text-white/75">
-                  {name.trim().charAt(0).toUpperCase() || "?"}
-                </span>
-              </div>
-            )}
-            <div className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/10" />
-          </div>
-        ))}
-      </div>
-      {visiblePhotos.length > 1 ? (
-        <>
-          <button
-            type="button"
-            onClick={() => goTo(active - 1)}
-            disabled={active === 0}
-            aria-label="Previous photo"
-            className="absolute left-4 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-black/45 backdrop-blur-md transition hover:bg-black/70 disabled:opacity-25"
-          >
-            <ChevronLeft className="h-5 w-5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => goTo(active + 1)}
-            disabled={active === visiblePhotos.length - 1}
-            aria-label="Next photo"
-            className="absolute right-4 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-black/45 backdrop-blur-md transition hover:bg-black/70 disabled:opacity-25"
-          >
-            <ChevronRight className="h-5 w-5" />
-          </button>
-          <div className="absolute left-1/2 top-5 flex -translate-x-1/2 gap-1.5 rounded-full bg-black/35 px-3 py-2 backdrop-blur-md">
-            {visiblePhotos.map((photo, index) => (
-              <button
-                key={photo}
-                type="button"
-                onClick={() => goTo(index)}
-                aria-label={`Show photo ${index + 1}`}
-                className={`h-1.5 rounded-full transition-all ${index === active ? "w-6 bg-white" : "w-1.5 bg-white/45"}`}
-              />
-            ))}
-          </div>
-        </>
-      ) : null}
-    </div>
-  );
-}
-
 function ProfileLoadFeedback({ issue }: { issue: ProfileLoadIssue }) {
   const content = {
     plan_limit: {
@@ -454,20 +408,11 @@ function ProfileLoadFeedback({ issue }: { issue: ProfileLoadIssue }) {
   );
 }
 
-function ProfileSection({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="rounded-[1.6rem] border border-white/10 bg-[#1a1a17] p-5 sm:p-6">
-      <p className="eyebrow">{label}</p>
-      <div className="mt-4">{children}</div>
-    </div>
-  );
-}
-
 function Detail({ label, value }: { label: string; value?: string }) {
   return value ? (
-    <div className="rounded-2xl border border-white/8 bg-black/20 p-4">
-      <p className="text-[10px] font-semibold uppercase tracking-[.14em] text-white/25">{label}</p>
-      <p className="mt-1.5 text-sm font-semibold capitalize text-white/75">{value}</p>
+    <div className="grid grid-cols-[6rem_minmax(0,1fr)] gap-3 py-3 text-sm">
+      <dt className="text-white/55">{label}</dt>
+      <dd className="break-words text-white/90">{value}</dd>
     </div>
   ) : null;
 }

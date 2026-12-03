@@ -148,6 +148,43 @@
   height: calc(100dvh - env(safe-area-inset-top) - var(--nav-space));
 }
 
+.member-profile {
+  height: calc(100dvh - env(safe-area-inset-top) - var(--nav-space));
+}
+.album-caption {
+  position: absolute;
+  inset: auto 0 0;
+  padding: clamp(3rem, 10vh, 7rem) clamp(1.25rem, 4vw, 3rem) 1.25rem;
+  background: linear-gradient(transparent, rgb(0 0 0 / .85));
+  color: white;
+  pointer-events: none;
+}
+.album-initial {
+  background: radial-gradient(ellipse at 70% 20%, #844757, transparent 65%), linear-gradient(150deg, #512c3b, #211b27);
+  font: italic clamp(4rem, 16vh, 12rem)/1 Georgia, serif;
+  color: #f4dfe2;
+}
+.album-viewer[role=dialog] {
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  grid-template-rows: auto minmax(0,1fr) auto;
+  border: 0;
+  border-radius: 0;
+  padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
+    max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  background: #100f10;
+}
+.album-viewer[role=dialog] > button:last-child {
+  top: max(.375rem, env(safe-area-inset-top));
+  right: max(.625rem, env(safe-area-inset-right));
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+}
+
 @media (min-width: 1024px) {
   .app-shell {
     --nav-space: 0px;

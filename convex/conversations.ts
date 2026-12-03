@@ -118,6 +118,14 @@ export async function requestConversation(
   if (!clean) return { status: "empty" as const };
 
   const existing = await findConversation(ctx, profile._id, targetId);
+  if (existing) {
+    const senderIsHidden = identityHidden(existing, targetId);
+    if (anonymous && !senderIsHidden) return { status: "already_named" as const };
+    if (!anonymous && senderIsHidden) return { status: "already_anonymous" as const };
+    if (existing.status === "ignored" && identityHidden(existing, profile._id)) {
+      return { status: "chat_unavailable" as const };
+    }
+  }
   if (existing && existing.status !== "ignored" && existing.status !== "request") {
     return deliverMessage(ctx, existing, profile, clean);
   }
@@ -258,6 +266,7 @@ export const withProfile = query({
     if (!existing || existing.status === "ignored") return null;
     return {
       conversationId: existing._id,
+      sendingAnonymously: identityHidden(existing, profileId),
       incomingRequest: existing.status === "request" && existing.requestedBy !== profile._id,
       active: existing.status !== "request",
     };

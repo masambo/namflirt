@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Brand } from "@/components/Brand";
 import { FirstMessageDialog } from "@/components/FirstMessageDialog";
+import { AnonymousSwitch } from "@/components/AnonymousSwitch";
 import { MemberAvatar } from "@/components/MemberPhoto";
 import { MemberActionsMenu } from "@/components/MemberActionsMenu";
 import { ReportDialog, type ReportReason } from "@/components/ReportDialog";
@@ -252,25 +253,14 @@ function Board() {
             ))}
           </div>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={() => setAnonymous((current) => !current)}
-              aria-pressed={anonymous}
-              className={`tap min-w-0 rounded-full border px-3 py-2 text-xs font-semibold ${
-                anonymous
-                  ? "border-primary bg-primary/15 text-white"
-                  : "border-white/10 text-white/55"
-              }`}
-            >
-              {anonymous ? "Post anonymously" : "Post as me"}
-            </button>
+            <AnonymousSwitch checked={anonymous} onChange={setAnonymous} disabled={posting} />
             <button
               type="button"
               disabled={posting || !body.trim()}
               onClick={() => void publish()}
               className="tap inline-flex h-11 shrink-0 items-center rounded-full bg-primary px-5 text-sm font-semibold text-white disabled:opacity-40"
             >
-              {posting ? "Posting…" : "Post"}
+              {posting ? "Posting…" : anonymous ? "Post anonymously" : "Post"}
             </button>
           </div>
         </div>
