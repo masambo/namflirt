@@ -53,7 +53,7 @@ function Plans() {
   }
 
   return (
-    <div className={viewer ? "min-h-screen pb-24 lg:pb-0 lg:pl-60" : "min-h-screen"}>
+    <div className={viewer ? "app-shell with-member-bar min-h-screen lg:pl-60" : "min-h-screen"}>
       {viewer ? <BottomNav /> : null}
       <main className="plans-page page-enter app-page page-width max-w-5xl overflow-x-hidden pb-28">
         <header className="flex items-start gap-3 py-6 sm:items-center sm:gap-4 md:py-8">

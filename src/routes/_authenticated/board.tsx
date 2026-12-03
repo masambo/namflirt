@@ -3,7 +3,6 @@ import { useMutation, useQuery } from "convex/react";
 import { BadgeCheck, ChevronDown, SquarePen, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Brand } from "@/components/Brand";
 import { FirstMessageDialog } from "@/components/FirstMessageDialog";
 import { AnonymousSwitch } from "@/components/AnonymousSwitch";
 import { MemberAvatar } from "@/components/MemberPhoto";
@@ -164,10 +163,7 @@ function Board() {
     <main className="page-enter app-page page-width max-w-2xl">
       <header className="py-4 md:py-6">
         <h1 className="sr-only">Town board</h1>
-        <div className="flex items-center justify-between gap-3">
-          <div className="shrink-0 lg:hidden">
-            <Brand to="/board" />
-          </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <label className="min-w-0 max-w-full">
             <span className="sr-only">Town</span>
             <select
@@ -183,10 +179,10 @@ function Board() {
               ))}
             </select>
           </label>
+          <p className="text-sm text-white/60">
+            {feed ? postingLine(feed.postingToday, town) : "Loading the board"}
+          </p>
         </div>
-        <p className="mt-3 text-sm text-white/60">
-          {feed ? postingLine(feed.postingToday, town) : "Loading the board"}
-        </p>
       </header>
 
       {viewer && !viewer.completed ? (

@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
 import { BadgeCheck, MessageCircle, Search, SlidersHorizontal } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -7,12 +7,14 @@ import { FirstMessageDialog } from "@/components/FirstMessageDialog";
 import { MemberAvatar } from "@/components/MemberPhoto";
 import { api } from "@/lib/api";
 import { actionError } from "@/lib/actionErrors";
+import { isOnline, presenceLabel } from "@/lib/presence";
 import { GENDERS, LANGUAGES, calcAge } from "@/lib/constants";
 import { NAMIBIAN_TOWNS, POST_CHIPS, canonicalTown, type PostChip } from "../../../shared/board";
 
 export const Route = createFileRoute("/_authenticated/people")({ component: People });
 
 interface Person {
+  lastActive: number;
   _id: string;
   displayName: string;
   dateOfBirth?: string;
@@ -40,6 +42,11 @@ const ages = [
 function People() {
   const navigate = useNavigate();
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
   const [query, setQuery] = useState("");
   const [deferred, setDeferred] = useState("");
   const [gender, setGender] = useState("");
@@ -185,10 +192,11 @@ function People() {
           </div>
         </div>
       </header>
-      <div className="stagger-in grid gap-3 sm:grid-cols-2">
+      <h2 className="mb-3 text-sm font-semibold text-white/70">Recently active</h2>
+      <div className="grid gap-2.5 sm:grid-cols-2">
         {!people
           ? Array.from({ length: 4 }).map((_, index) => (
-              <div key={index} className="h-36 animate-pulse rounded-[1.4rem] bg-white/5" />
+              <div key={index} className="h-28 animate-pulse rounded-2xl bg-white/5" />
             ))
           : null}
         {people?.map((person) => {
@@ -198,16 +206,24 @@ function People() {
               key={person._id}
               className="flex min-w-0 items-center gap-3 rounded-2xl border border-white/10 bg-[#1a1a17] p-4"
             >
-              <button
-                type="button"
-                onClick={() => void navigate({ to: "/profile/$id", params: { id: person._id } })}
+              <Link
+                to="/profile/$id"
+                params={{ id: person._id }}
                 className="flex min-w-0 flex-1 items-center gap-3 text-left"
               >
-                <MemberAvatar
-                  src={person.photo}
-                  name={person.displayName}
-                  className="size-12 shrink-0 rounded-full"
-                />
+                <div className="relative shrink-0">
+                  <MemberAvatar
+                    src={person.photo}
+                    name={person.displayName}
+                    className="size-12 shrink-0 rounded-full"
+                  />
+                  {isOnline(person.lastActive, now) && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute bottom-0 right-0 size-3 rounded-full border-2 border-[#1a1a17] bg-emerald-400"
+                    />
+                  )}
+                </div>
                 <span className="min-w-0 flex-1">
                   <span className="flex min-w-0 items-center gap-1 font-semibold">
                     <span className="truncate">
@@ -218,8 +234,13 @@ function People() {
                       <BadgeCheck className="h-4 w-4 shrink-0 fill-primary text-black" />
                     ) : null}
                   </span>
-                  <span className="mt-0.5 block truncate text-sm text-white/45">
+                  <span className="mt-0.5 block truncate text-sm text-white/65">
                     {person.town || "Namibia"}
+                  </span>
+                  <span
+                    className={`block text-xs ${isOnline(person.lastActive, now) ? "text-emerald-300" : "text-white/55"}`}
+                  >
+                    {presenceLabel(person.lastActive, now)}
                   </span>
                   {person.bio ? (
                     <span className="mt-1 line-clamp-2 text-sm leading-snug text-white/60">
@@ -232,7 +253,7 @@ function People() {
                     </span>
                   ) : null}
                 </span>
-              </button>
+              </Link>
               <button
                 type="button"
                 onClick={() => {

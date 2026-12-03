@@ -13,7 +13,7 @@ export function PresenceHeartbeat() {
     function heartbeat() {
       if (document.visibilityState !== "visible") return;
       const now = Date.now();
-      if (now - lastHeartbeat < HEARTBEAT_INTERVAL / 2) return;
+      if (now - lastHeartbeat < HEARTBEAT_INTERVAL) return;
       lastHeartbeat = now;
       void touchActive({}).catch((error) => {
         if (import.meta.env.DEV) console.error("Presence heartbeat failed.", error);
@@ -21,11 +21,15 @@ export function PresenceHeartbeat() {
     }
 
     heartbeat();
-    const interval = window.setInterval(heartbeat, HEARTBEAT_INTERVAL);
+    document.addEventListener("pointerdown", heartbeat, { passive: true });
+    document.addEventListener("keydown", heartbeat);
+    document.addEventListener("scroll", heartbeat, { capture: true, passive: true });
     document.addEventListener("visibilitychange", heartbeat);
     window.addEventListener("focus", heartbeat);
     return () => {
-      window.clearInterval(interval);
+      document.removeEventListener("pointerdown", heartbeat);
+      document.removeEventListener("keydown", heartbeat);
+      document.removeEventListener("scroll", heartbeat, true);
       document.removeEventListener("visibilitychange", heartbeat);
       window.removeEventListener("focus", heartbeat);
     };

@@ -17,7 +17,6 @@ import { calcAge } from "@/lib/constants";
 import { formatLocation } from "@/lib/location";
 import { resolvePlan } from "@/lib/plans";
 import type { Profile } from "@/lib/types";
-import { Brand } from "@/components/Brand";
 import { ProfileAlbum } from "@/components/ProfileAlbum";
 import { VerificationCard } from "@/components/VerificationCard";
 import { InstallApp } from "@/components/InstallApp";
@@ -47,9 +46,6 @@ function Me() {
   return (
     <main className="page-enter app-page page-width max-w-3xl">
       <header className="flex items-center justify-between py-4 md:py-6">
-        <div className="lg:hidden">
-          <Brand to="/board" />
-        </div>
         <Link to="/edit-profile" className="button-ghost ml-auto">
           <Edit3 className="h-4 w-4" /> Edit profile
         </Link>

@@ -21,15 +21,15 @@ export function BottomNav() {
   const adminAccess = useQuery(api.admin.access, {}) as { isAdmin: boolean } | undefined;
   return (
     <>
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col border-r border-white/8 bg-[#131311] px-3 py-4 lg:flex">
-        <div className="px-2 pb-6 pt-1">
-          <Brand to="/board" />
-        </div>
+      <header className="member-bar">
+        <Brand to="/board" />
+        <NotificationCenter />
+      </header>
+      <aside className="member-sidebar fixed bottom-0 left-0 z-40 hidden w-60 flex-col border-r border-white/8 bg-[#131311] px-3 py-4 lg:flex">
         <nav className="space-y-1" aria-label="Main navigation">
           {primaryTabs.map((tab) => (
             <DesktopLink key={tab.to} {...tab} active={isActive(pathname, tab.to)} />
           ))}
-          <NotificationCenter variant="desktop" />
         </nav>
         <nav
           className="mt-auto space-y-1 border-t border-white/8 pt-3"
@@ -50,13 +50,12 @@ export function BottomNav() {
       </aside>
 
       <nav
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-white/10 bg-[#151513] px-1 pb-[env(safe-area-inset-bottom)] lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-white/10 bg-[#151513] px-1 pb-[env(safe-area-inset-bottom)] lg:hidden"
         aria-label="Main navigation"
       >
         {primaryTabs.map((tab) => (
           <MobileLink key={tab.to} {...tab} active={isActive(pathname, tab.to)} />
         ))}
-        <NotificationCenter variant="mobile" />
         <MobileLink to="/me" label="You" Icon={UserRound} active={isActive(pathname, "/me")} />
       </nav>
     </>

@@ -33,62 +33,55 @@ interface NotificationResult {
   unreadCount: number;
 }
 
-export function NotificationCenter({ variant }: { variant: "desktop" | "mobile" }) {
+export function NotificationCenter() {
   const [open, setOpen] = useState(false);
   const result = useQuery(api.notifications.list, {}) as NotificationResult | undefined;
   const markRead = useMutation(api.notifications.markRead);
   const markAllRead = useMutation(api.notifications.markAllRead);
   const unread = result?.unreadCount ?? 0;
-  const desktop = variant === "desktop";
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
         <button
           type="button"
-          className={
-            desktop
-              ? "app-nav-link relative w-full"
-              : `mobile-nav-item relative ${open ? "text-primary" : "text-white/60"}`
-          }
-          aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
+          className="relative grid size-11 place-items-center rounded-full text-white/80 transition-colors hover:bg-white/8 hover:text-white data-[state=open]:bg-primary/12 data-[state=open]:text-primary"
+          aria-label={unread ? `Alerts, ${unread} unread` : "Alerts"}
           title="Alerts"
         >
-          <span className={`relative ${desktop ? "" : `nav-icon-well ${open ? "nav-icon-well-active" : ""}`}`}>
-            <Bell className={desktop ? "size-[18px]" : "size-5"} strokeWidth={open || desktop ? 2.2 : 1.8} />
-            {unread ? (
-              <span className="absolute -right-2 -top-1.5 grid min-h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[9px] font-black leading-none text-white">
-                {unread > 9 ? "9+" : unread}
-              </span>
-            ) : null}
-          </span>
-          {desktop && <span>Alerts</span>}
+          <Bell className="size-5" aria-hidden="true" />
+          {unread ? (
+            <span
+              aria-hidden="true"
+              className="absolute right-0.5 top-0.5 grid min-h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-bold leading-none text-black ring-2 ring-[#131311]"
+            >
+              {unread > 9 ? "9+" : unread}
+            </span>
+          ) : null}
         </button>
       </SheetTrigger>
       <SheetContent
         side="right"
-        className="w-[min(92vw,440px)] border-white/10 bg-[#11110f] p-0 sm:max-w-[440px]"
+        className="alerts-sheet flex w-[min(94vw,440px)] flex-col gap-0 border-white/10 bg-[#151513] p-0 sm:max-w-[440px]"
       >
         <SheetHeader className="border-b border-white/8 px-5 pb-5 pt-6 text-left">
           <div className="flex items-start justify-between gap-4 pr-8">
             <div>
               <SheetTitle className="text-2xl tracking-[-.04em]">Alerts</SheetTitle>
-              <SheetDescription className="mt-1 text-xs text-white/38">
-                Messages and requests, including anonymous ones.
-              </SheetDescription>
+              <SheetDescription className="sr-only">Recent messages and requests.</SheetDescription>
             </div>
             {unread ? (
               <button
                 type="button"
                 onClick={() => void markAllRead({})}
-                className="inline-flex items-center gap-1.5 text-[11px] font-bold text-primary hover:text-white"
+                className="inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold text-primary hover:text-white"
               >
-                <CheckCheck className="h-3.5 w-3.5" /> Mark read
+                <CheckCheck className="size-4" /> Mark all read
               </button>
             ) : null}
           </div>
         </SheetHeader>
-        <div className="h-[calc(100vh-6.5rem)] overflow-y-auto p-3">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
           {!result ? (
             <NotificationSkeleton />
           ) : result.items.length ? (
@@ -134,9 +127,7 @@ function NotificationRow({
   const row = (
     <div
       className={`flex items-start gap-3 rounded-[1.2rem] border px-3 py-3 text-left ${
-        notification.read
-          ? "border-white/8 bg-[#1a1a17]"
-          : "border-primary/30 bg-primary/10"
+        notification.read ? "border-white/8 bg-[#1a1a17]" : "border-primary/30 bg-primary/10"
       }`}
     >
       {notification.anonymous || !notification.actor ? (
@@ -161,7 +152,9 @@ function NotificationRow({
           {content.description}
         </span>
       </span>
-      {!notification.read ? <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-primary" /> : null}
+      {!notification.read ? (
+        <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-primary" />
+      ) : null}
     </div>
   );
 

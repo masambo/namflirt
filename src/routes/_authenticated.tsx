@@ -72,10 +72,10 @@ function AuthGate() {
   }
 
   return (
-    <div className="app-shell min-h-dvh lg:pl-60">
+    <div className={`app-shell min-h-dvh ${onboarding ? "" : "with-member-bar lg:pl-60"}`}>
       <PresenceHeartbeat />
-      <Outlet />
       {onboarding ? null : <BottomNav />}
+      <Outlet />
     </div>
   );
 }
