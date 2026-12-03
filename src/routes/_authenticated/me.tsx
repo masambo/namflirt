@@ -1,23 +1,12 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
 import { useClerk } from "@clerk/react";
-import {
-  BadgeCheck,
-  CalendarCheck,
-  Crown,
-  Edit3,
-  LogOut,
-  MapPin,
-  Settings,
-  ShieldCheck,
-  Trash2,
-} from "lucide-react";
+import { CalendarCheck, Crown, Edit3, LogOut, Settings, ShieldCheck, Trash2 } from "lucide-react";
 import { api } from "@/lib/api";
-import { calcAge } from "@/lib/constants";
-import { formatLocation } from "@/lib/location";
 import { resolvePlan } from "@/lib/plans";
 import type { Profile } from "@/lib/types";
-import { ProfileAlbum } from "@/components/ProfileAlbum";
+import { CollectionSwitch, ProfileCollection } from "@/components/ProfileCollection";
+import { useState } from "react";
 import { VerificationCard } from "@/components/VerificationCard";
 import { InstallApp } from "@/components/InstallApp";
 import { Switch } from "@/components/ui/switch";
@@ -27,7 +16,16 @@ export const Route = createFileRoute("/_authenticated/me")({ component: Me });
 function Me() {
   const profile = useQuery(api.profiles.viewer, {}) as Profile | null | undefined;
   const posts = useQuery(api.posts.mine, {}) as
-    | { _id: string; body: string; photoUrl?: string | null; town: string; chipLabel: string; messageCount?: number; removed: boolean; anonymous: boolean }[]
+    | {
+        _id: string;
+        body: string;
+        photoUrl?: string | null;
+        town: string;
+        chipLabel: string;
+        messageCount?: number;
+        removed: boolean;
+        anonymous: boolean;
+      }[]
     | undefined;
   const setEmailNotifications = useMutation(api.profiles.setEmailNotifications);
   const setSearchVisibility = useMutation(api.profiles.setSearchVisibility);
@@ -35,6 +33,9 @@ function Me() {
   const adminAccess = useQuery(api.admin.access, {}) as { isAdmin: boolean } | undefined;
   const { signOut } = useClerk();
   const navigate = useNavigate();
+  const [showAbout, setShowAbout] = useState(false);
+  const livePost = useQuery(api.posts.forProfile, profile ? { profileId: profile._id } : "skip") as
+    { town: string; chipLabel: string } | null | undefined;
   if (!profile)
     return (
       <div className="grid min-h-[70vh] place-items-center text-sm text-white/30">
@@ -44,35 +45,24 @@ function Me() {
   const plan = resolvePlan(profile.plan);
 
   return (
-    <main className="page-enter app-page page-width max-w-3xl">
-      <header className="flex items-center justify-between py-4 md:py-6">
-        <Link to="/edit-profile" className="button-ghost ml-auto">
-          <Edit3 className="h-4 w-4" /> Edit profile
-        </Link>
-      </header>
-      <div className="space-y-4">
-        <section className="overflow-hidden rounded-[1.6rem] border border-white/10 bg-[#1a1a17]">
-          <div className="grid md:grid-cols-[17rem_minmax(0,1fr)]">
-            <div className="h-72 min-w-0 sm:h-80">
-              <ProfileAlbum photos={profile.photos} name={profile.displayName} />
-            </div>
-            <div className="flex min-w-0 flex-col justify-center p-5 sm:p-7">
-              <div className="flex min-w-0 items-center gap-2">
-                <h1 className="min-w-0 truncate text-3xl font-semibold tracking-[-.045em]">
-                  {profile.displayName}
-                  {calcAge(profile.dateOfBirth) ? `, ${calcAge(profile.dateOfBirth)}` : ""}
-                </h1>
-                {profile.verified ? (
-                  <BadgeCheck className="h-6 w-6 shrink-0 fill-primary text-black" />
-                ) : null}
-              </div>
-              <p className="mt-2 flex items-center gap-1.5 text-sm text-white/55">
-                <MapPin className="h-4 w-4 shrink-0 text-primary" /> {formatLocation(profile)}
-              </p>
-            </div>
-          </div>
-        </section>
-        <section className="space-y-4">
+    <main>
+      <div className="member-profile mx-auto grid min-w-0 max-w-6xl grid-rows-[auto_minmax(0,1fr)_auto] px-3 md:px-6">
+        <header className="flex items-center justify-between gap-2 py-1 md:min-h-14 md:py-2">
+          <span className="text-sm font-semibold text-white/75">Your profile</span>
+          <CollectionSwitch showAbout={showAbout} setShowAbout={setShowAbout} />
+        </header>
+        <ProfileCollection profile={profile} showAbout={showAbout} livePost={livePost} />
+        <div className="flex items-center justify-between gap-2 py-2.5 md:py-4">
+          <a href="#account" className="button-ghost">
+            <Settings className="size-4" /> Account
+          </a>
+          <Link to="/edit-profile" className="button-primary">
+            <Edit3 className="size-4" /> Edit profile
+          </Link>
+        </div>
+      </div>
+      <div className="app-page page-width max-w-3xl">
+        <section id="account" aria-label="Account settings" className="scroll-mt-16 space-y-4">
           <div className="rounded-[1.6rem] border border-white/10 bg-[#1a1a17] p-5 sm:p-6">
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-lg font-semibold">Your account</h2>
@@ -106,17 +96,6 @@ function Me() {
               <Stat value={profile.hobbies.length} label="Interests" />
             </div>
           </div>
-          <div className="rounded-[1.6rem] border border-white/10 bg-[#1a1a17] p-5 sm:p-6">
-            <p className="eyebrow">About you</p>
-            <p className="mt-4 text-xl leading-relaxed text-white/75">{profile.bio}</p>
-            <div className="mt-6 flex flex-wrap gap-2">
-              {profile.hobbies.map((hobby) => (
-                <span key={hobby} className="rounded-full bg-white/8 px-3 py-1.5 text-xs font-semibold text-white/75">
-                  {hobby}
-                </span>
-              ))}
-            </div>
-          </div>
           <VerificationCard />
           <div className="flex items-center justify-between gap-4 rounded-[1.6rem] border border-white/10 bg-[#1a1a17] p-5">
             <div>
@@ -135,7 +114,8 @@ function Me() {
             <div>
               <p className="text-sm font-semibold text-white">Visible in search</p>
               <p className="mt-1 text-xs leading-relaxed text-white/45">
-                Hidden members can still post and reply. They do not appear when someone browses People.
+                Hidden members can still post and reply. They do not appear when someone browses
+                People.
               </p>
             </div>
             <Switch
@@ -150,8 +130,17 @@ function Me() {
               {posts?.length ? (
                 posts.map((post) => (
                   <div key={post._id} className="rounded-xl bg-white/[.035] p-3">
-                    {post.photoUrl && <img src={post.photoUrl} alt="Your board photo" loading="lazy" className="mb-2 max-h-40 rounded-lg object-contain" />}
-                    {(post.body || !post.photoUrl) && <p className="text-sm text-white/80">{post.body || "Photo post"}</p>}
+                    {post.photoUrl && (
+                      <img
+                        src={post.photoUrl}
+                        alt="Your board photo"
+                        loading="lazy"
+                        className="mb-2 max-h-40 rounded-lg object-contain"
+                      />
+                    )}
+                    {(post.body || !post.photoUrl) && (
+                      <p className="text-sm text-white/80">{post.body || "Photo post"}</p>
+                    )}
                     <div className="mt-2 flex items-center justify-between gap-3 text-xs text-white/40">
                       <span>
                         {post.town} · {post.chipLabel}
@@ -171,7 +160,9 @@ function Me() {
                   </div>
                 ))
               ) : (
-                <p className="text-sm text-white/40">You have not posted yet. Posts stay up for 24 hours.</p>
+                <p className="text-sm text-white/40">
+                  You have not posted yet. Posts stay up for 24 hours.
+                </p>
               )}
             </div>
           </div>

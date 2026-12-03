@@ -1,9 +1,9 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
-import { ArrowLeft, BadgeCheck, MapPin, MessageCircle } from "lucide-react";
+import { ArrowLeft, MessageCircle } from "lucide-react";
 import { AnonymousSwitch } from "@/components/AnonymousSwitch";
-import { ProfileAlbum } from "@/components/ProfileAlbum";
+import { CollectionSwitch, ProfileCollection } from "@/components/ProfileCollection";
 import { MemberActionsMenu } from "@/components/MemberActionsMenu";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
@@ -17,8 +17,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { actionError } from "@/lib/actionErrors";
-import { calcAge } from "@/lib/constants";
-import { formatLocation } from "@/lib/location";
 import type { Profile } from "@/lib/types";
 
 export const Route = createFileRoute("/_authenticated/profile/$id")({ component: ProfileView });
@@ -148,27 +146,6 @@ function MemberProfile({ id }: { id: string }) {
   }
 
   const self = viewer?._id === id;
-  const age = calcAge(target.dateOfBirth);
-  const identity = (
-    <>
-      <div className="flex items-baseline gap-2">
-        <h1 className="min-w-0 break-words font-serif text-[clamp(2rem,5vw,3.75rem)] italic leading-none tracking-[-.045em]">
-          {target.displayName}
-          {age ? <span className="ml-2 font-sans text-[.42em] font-medium">{age}</span> : null}
-        </h1>
-        {target.verified && (
-          <BadgeCheck
-            aria-label="Verified profile"
-            className="size-5 shrink-0 self-center fill-primary text-black"
-          />
-        )}
-      </div>
-      <p className="mt-1.5 flex items-center gap-1.5 text-xs font-medium opacity-80">
-        <MapPin className="size-3.5 shrink-0" />
-        {formatLocation(target)}
-      </p>
-    </>
-  );
   return (
     <>
       <main className="member-profile mx-auto grid min-w-0 max-w-6xl grid-rows-[auto_minmax(0,1fr)_auto] px-3 md:px-6">
@@ -176,23 +153,7 @@ function MemberProfile({ id }: { id: string }) {
           <Link to="/people" aria-label="Back to People" className="icon-button">
             <ArrowLeft className="size-5" />
           </Link>
-          <div
-            className="flex items-center gap-1 rounded-full border border-white/10 p-1 md:hidden"
-            aria-label="Profile view"
-            role="group"
-          >
-            {["Photos", "About"].map((label, i) => (
-              <button
-                type="button"
-                key={label}
-                aria-pressed={showAbout === Boolean(i)}
-                onClick={() => setShowAbout(Boolean(i))}
-                className="rounded-full px-4 py-2 text-sm font-semibold text-white/60 aria-pressed:bg-white/12 aria-pressed:text-white"
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <CollectionSwitch showAbout={showAbout} setShowAbout={setShowAbout} />
           {!self ? (
             <MemberActionsMenu
               label="Profile options"
@@ -211,51 +172,7 @@ function MemberProfile({ id }: { id: string }) {
             <span className="size-11" />
           )}
         </header>
-        <article className="grid min-h-0 overflow-hidden rounded-xl border border-white/10 bg-[#33292a] md:grid-cols-[minmax(0,1.5fr)_minmax(17rem,1fr)]">
-          <div className={`min-h-0 min-w-0 ${showAbout ? "hidden md:block" : ""}`}>
-            <ProfileAlbum photos={target.photos} name={target.displayName} caption={identity} />
-          </div>
-          <section
-            aria-label="About this member"
-            className={`collection-notes min-h-0 overflow-y-auto overscroll-contain p-6 md:block md:p-8 lg:p-10 ${showAbout ? "" : "hidden"}`}
-          >
-            <div className="mb-5 md:hidden">{identity}</div>
-            <h2 className="mb-4 border-t border-[#a78b77]/60 pt-4 text-xs font-bold uppercase tracking-[.14em]">About {target.displayName.split(" ")[0]}</h2>
-            {target.bio && (
-              <p className="whitespace-pre-line break-words font-serif text-[clamp(1.3rem,2.3vw,1.85rem)] leading-snug">
-                {target.bio}
-              </p>
-            )}
-            {livePost && (
-              <p className="my-4 inline-flex border-l-2 border-[#9d4b65] pl-3 text-sm font-semibold text-[#83374e]">
-                {livePost.chipLabel} · {livePost.town}
-              </p>
-            )}
-            <dl className="mt-5 divide-y divide-[#392721]/15">
-              <Detail label="Looking for" value={target.relationshipGoal} />
-              <Detail label="Culture" value={target.tribe} />
-              <Detail label="Languages" value={target.languages.join(", ")} />
-              <Detail label="Work" value={target.occupation} />
-              <Detail label="Education" value={target.education} />
-              <Detail label="Faith" value={target.religion} />
-            </dl>
-            {target.hobbies.length > 0 && (
-              <div className="mt-5">
-                <h3 className="text-xs font-semibold text-[#695950]">Interests</h3>
-                <ul className="mt-2 flex flex-wrap gap-1.5">
-                  {target.hobbies.map((hobby) => (
-                    <li
-                      key={hobby}
-                      className="rounded-sm border border-[#392721]/20 px-2.5 py-1 font-serif text-base italic"
-                    >
-                      {hobby}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </section>
-        </article>
+        <ProfileCollection profile={target} showAbout={showAbout} livePost={livePost} />
         <div className="flex items-center justify-end gap-2 py-2.5 md:py-4">
           {self ? (
             <Link to="/edit-profile" className="button-ghost">
@@ -265,7 +182,11 @@ function MemberProfile({ id }: { id: string }) {
             <>
               {(existing === null || existing?.sendingAnonymously !== undefined) && (
                 <div title={existing ? "Identity used in your existing chat" : undefined}>
-                  <AnonymousSwitch checked={existing?.sendingAnonymously ?? messageAnonymous} disabled={Boolean(existing)} onChange={setMessageAnonymous} />
+                  <AnonymousSwitch
+                    checked={existing?.sendingAnonymously ?? messageAnonymous}
+                    disabled={Boolean(existing)}
+                    onChange={setMessageAnonymous}
+                  />
                 </div>
               )}
               <button
@@ -406,13 +327,4 @@ function ProfileLoadFeedback({ issue }: { issue: ProfileLoadIssue }) {
       </div>
     </div>
   );
-}
-
-function Detail({ label, value }: { label: string; value?: string }) {
-  return value ? (
-    <div className="grid grid-cols-[6rem_minmax(0,1fr)] gap-3 py-3 text-sm">
-      <dt className="text-[#695950]">{label}</dt>
-      <dd className="break-words font-medium">{value}</dd>
-    </div>
-  ) : null;
 }
