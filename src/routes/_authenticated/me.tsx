@@ -45,11 +45,8 @@ function Me() {
   const plan = resolvePlan(profile.plan);
 
   return (
-    <main className="page-enter app-page page-width max-w-3xl pb-28">
-      <div className="pt-4">
-        <InstallApp />
-      </div>
-      <header className="flex items-center justify-between py-6 md:py-8">
+    <main className="page-enter app-page page-width max-w-3xl">
+      <header className="flex items-center justify-between py-4 md:py-6">
         <div className="lg:hidden">
           <Brand to="/board" />
         </div>
@@ -64,8 +61,7 @@ function Me() {
               <PhotoCover src={profile.photos[0]} name={profile.displayName} alt={profile.displayName} />
             </div>
             <div className="flex min-w-0 flex-col justify-center p-5 sm:p-7">
-              <p className="eyebrow">You</p>
-              <div className="mt-3 flex min-w-0 items-center gap-2">
+              <div className="flex min-w-0 items-center gap-2">
                 <h1 className="min-w-0 truncate text-3xl font-semibold tracking-[-.045em]">
                   {profile.displayName}
                   {calcAge(profile.dateOfBirth) ? `, ${calcAge(profile.dateOfBirth)}` : ""}
@@ -77,16 +73,13 @@ function Me() {
               <p className="mt-2 flex items-center gap-1.5 text-sm text-white/55">
                 <MapPin className="h-4 w-4 shrink-0 text-primary" /> {formatLocation(profile)}
               </p>
-              <p className="mt-3 text-sm leading-relaxed text-white/40">
-                This is how you appear when someone opens your profile from People or the board.
-              </p>
             </div>
           </div>
         </section>
         <section className="space-y-4">
           <div className="rounded-[1.6rem] border border-white/10 bg-[#1a1a17] p-5 sm:p-6">
             <div className="flex items-center justify-between gap-3">
-              <p className="eyebrow">Your profile</p>
+              <h2 className="text-lg font-semibold">Your account</h2>
               <Link
                 to="/plans"
                 className="inline-flex items-center gap-1.5 rounded-full bg-white/[.045] px-3 py-1.5 text-[11px] font-black uppercase tracking-[.12em] text-white/55"
@@ -94,12 +87,6 @@ function Me() {
                 <Crown className="h-3.5 w-3.5 text-primary" /> {plan.name}
               </Link>
             </div>
-            <h2 className="mt-4 text-2xl font-semibold tracking-[-.04em]">
-              {profile.displayName.split(" ")[0]}, your account
-            </h2>
-            <p className="mt-3 text-sm leading-relaxed text-white/40">
-              Keep your details current so the right person can say hello.
-            </p>
             {plan.id === "premium" ? (
               <div className="mt-5 rounded-2xl border border-primary/30 bg-primary/10 p-4">
                 <div className="flex items-start gap-3">
@@ -192,6 +179,7 @@ function Me() {
             </div>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
+            <InstallApp />
             {adminAccess?.isAdmin ? (
               <Link to="/admin" className="settings-row sm:col-span-2">
                 <ShieldCheck className="h-4 w-4 text-emerald-300" />

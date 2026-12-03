@@ -1,12 +1,11 @@
 import { createFileRoute, Link, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
 import { MessageCircle, Search, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { isOnline } from "@/lib/presence";
 import type { Conversation } from "@/lib/types";
-import { Brand } from "@/components/Brand";
 import { MemberAvatar } from "@/components/MemberPhoto";
 
 export const Route = createFileRoute("/_authenticated/messages")({ component: MessagesLayout });
@@ -18,19 +17,18 @@ function MessagesLayout() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const detail = pathname.startsWith("/messages/");
+  const split = detail || Boolean(conversations?.length);
   const [query, setQuery] = useState("");
   const [now, setNow] = useState(Date.now());
-  const requests = conversations?.filter((conversation) => conversation.incomingRequest) ?? [];
-  const filteredChats = useMemo(() => {
-    const chats = conversations?.filter((conversation) => !conversation.incomingRequest) ?? [];
-    const term = query.trim().toLowerCase();
-    if (!term) return chats;
-    return chats.filter(
-      (conversation) =>
-        conversation.displayName.toLowerCase().includes(term) ||
-        conversation.lastMessage?.toLowerCase().includes(term),
-    );
-  }, [conversations, query]);
+  const term = query.trim().toLowerCase();
+  const visible = (conversations ?? []).filter(
+    (conversation) =>
+      !term ||
+      conversation.displayName.toLowerCase().includes(term) ||
+      conversation.lastMessage?.toLowerCase().includes(term),
+  );
+  const requests = visible.filter((conversation) => conversation.incomingRequest);
+  const filteredChats = visible.filter((conversation) => !conversation.incomingRequest);
 
   useEffect(() => {
     const interval = window.setInterval(() => setNow(Date.now()), 30_000);
@@ -48,40 +46,40 @@ function MessagesLayout() {
   }
 
   return (
-    <main className="page-enter app-page page-width max-w-7xl">
-      <header
-        className={`${detail ? "hidden md:flex" : "flex"} items-end justify-between gap-3 py-4 md:py-6`}
+    <main className="page-enter inbox-layout mx-auto max-w-6xl md:p-4 lg:p-6">
+      {!detail && <h1 className="sr-only">Chats</h1>}
+      <div
+        className={`grid h-full min-h-0 overflow-hidden md:rounded-2xl md:border md:border-white/10 md:bg-[#181816] ${split ? "md:grid-cols-[minmax(16rem,32%)_minmax(0,1fr)]" : ""}`}
       >
-        <div className="min-w-0">
-          <div className="mb-3 lg:hidden">
-            <Brand to="/board" />
-          </div>
-          <p className="eyebrow">Your inbox</p>
-          <h1 className="mt-2 text-4xl font-semibold tracking-[-.06em] sm:text-5xl">Chats</h1>
-        </div>
-      </header>
-      <div className="grid min-h-0 gap-4 md:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)]">
-        <aside className={detail ? "hidden md:block" : "block"}>
-          <label className="relative block">
-            <span className="sr-only">Search conversations</span>
-            <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-white/25" />
-            <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search conversations"
-              className="field-input h-11 min-h-11 rounded-full pl-11 pr-11"
-            />
-            {query ? (
-              <button
-                type="button"
-                onClick={() => setQuery("")}
-                className="absolute right-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-white/35 hover:bg-white/5 hover:text-white"
-                aria-label="Clear search"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            ) : null}
-          </label>
+        <aside
+          aria-label="Conversation list"
+          className={`min-w-0 overflow-y-auto px-4 py-4 ${detail ? "hidden md:block" : "block"} ${split ? "md:border-r md:border-white/10" : ""}`}
+        >
+          {split && (
+            <div className="relative">
+              <label htmlFor="chat-search" className="sr-only">
+                Search conversations
+              </label>
+              <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-white/25" />
+              <input
+                id="chat-search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search conversations"
+                className="field-input h-11 min-h-11 rounded-full pl-11 pr-11"
+              />
+              {query ? (
+                <button
+                  type="button"
+                  onClick={() => setQuery("")}
+                  className="absolute right-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-white/35 hover:bg-white/5 hover:text-white"
+                  aria-label="Clear search"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              ) : null}
+            </div>
+          )}
           <div className="mt-4 space-y-4">
             {!conversations ? (
               Array.from({ length: 4 }).map((_, index) => (
@@ -128,9 +126,6 @@ function MessagesLayout() {
                   </section>
                 ) : null}
                 <section className="stagger-in space-y-1.5">
-                  {requests.length ? (
-                    <h2 className="px-1 text-sm font-semibold">Messages</h2>
-                  ) : null}
                   {filteredChats.length ? (
                     filteredChats.map((conversation) => (
                       <ConversationRow
@@ -140,37 +135,43 @@ function MessagesLayout() {
                         now={now}
                       />
                     ))
-                  ) : query ? (
+                  ) : term && !requests.length ? (
                     <div className="rounded-2xl border border-white/8 px-5 py-10 text-center">
                       <p className="text-sm font-semibold">No conversations found</p>
                     </div>
-                  ) : (
-                    <div className="rounded-[1.8rem] border border-white/8 bg-white/[.025] p-7 text-center">
+                  ) : !requests.length ? (
+                    <div className="mx-auto max-w-sm px-5 py-12 text-center">
                       <MessageCircle className="mx-auto h-5 w-5 text-primary" />
                       <h2 className="mt-4 text-xl font-semibold">No conversations yet</h2>
-                      <p className="mt-2 text-sm leading-relaxed text-white/35">
-                        Message someone from the board. A first hello lands in their requests.
+                      <p className="mt-2 text-sm leading-relaxed text-white/60">
+                        Reply to a board post to start a conversation.
                       </p>
                       <Link to="/board" className="button-ghost mt-5">
                         Open the board
                       </Link>
                     </div>
-                  )}
+                  ) : null}
                 </section>
               </>
             )}
           </div>
         </aside>
-        <section className={detail ? "block" : "hidden md:grid md:place-items-center"}>
-          {detail ? (
-            <Outlet />
-          ) : (
-            <div className="text-center text-white/25">
-              <MessageCircle className="mx-auto h-7 w-7" />
-              <p className="mt-3 text-sm">Choose a conversation</p>
-            </div>
-          )}
-        </section>
+        {split && (
+          <section className={detail ? "min-h-0 min-w-0" : "hidden md:grid md:place-items-center"}>
+            {detail ? (
+              <Outlet />
+            ) : (
+              <div className="text-center text-white/25">
+                <MessageCircle className="mx-auto h-7 w-7" />
+                <p className="mt-3 text-sm text-white/55">
+                  {requests.length && !filteredChats.length && !query
+                    ? "Accept a request to start chatting"
+                    : "Choose a conversation"}
+                </p>
+              </div>
+            )}
+          </section>
+        )}
       </div>
     </main>
   );
@@ -229,7 +230,7 @@ function ConversationBody({ conversation, now }: { conversation: Conversation; n
           <h2 className={`truncate tracking-[-.02em] ${unread ? "font-black" : "font-semibold"}`}>
             {conversation.displayName}
           </h2>
-          <time className="shrink-0 text-[10px] text-white/25">
+          <time className="shrink-0 text-xs text-white/55">
             {conversation.lastMessageAt
               ? new Intl.DateTimeFormat("en", { hour: "numeric", minute: "2-digit" }).format(
                   conversation.lastMessageAt,
@@ -238,7 +239,9 @@ function ConversationBody({ conversation, now }: { conversation: Conversation; n
           </time>
         </div>
         <div className="mt-1 flex items-center gap-2">
-          <p className={`min-w-0 flex-1 truncate text-xs ${unread ? "text-white/70" : "text-white/35"}`}>
+          <p
+            className={`min-w-0 flex-1 truncate text-sm ${unread ? "text-white/80" : "text-white/55"}`}
+          >
             {conversation.outgoingRequest ? "Request sent · " : ""}
             {conversation.lastMessage ?? "Start the conversation"}
           </p>

@@ -50,8 +50,7 @@ export function BottomNav() {
       </aside>
 
       <nav
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-white/10 bg-[#151513]/96 px-1 pt-1.5 shadow-[0_-16px_45px_rgba(0,0,0,.32)] backdrop-blur-xl lg:hidden"
-        style={{ paddingBottom: "max(0.45rem, env(safe-area-inset-bottom))" }}
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-white/10 bg-[#151513] px-1 pb-[env(safe-area-inset-bottom)] lg:hidden"
         aria-label="Main navigation"
       >
         {primaryTabs.map((tab) => (
@@ -95,11 +94,10 @@ function MobileLink({
   active: boolean;
 }) {
   return (
-    <Link to={to} className={`mobile-nav-item ${active ? "text-primary" : "text-white/48"}`}>
+    <Link to={to} aria-label={label} title={label} className={`mobile-nav-item ${active ? "text-primary" : "text-white/60"}`}>
       <span className={`nav-icon-well ${active ? "nav-icon-well-active" : ""}`}>
-        <Icon className="h-[18px] w-[18px]" strokeWidth={active ? 2.5 : 1.8} />
+        <Icon className="size-5" strokeWidth={active ? 2.4 : 1.8} />
       </span>
-      <span>{label}</span>
     </Link>
   );
 }

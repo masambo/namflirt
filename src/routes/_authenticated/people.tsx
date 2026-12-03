@@ -1,20 +1,14 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
-import { BadgeCheck, MessageCircle, Search } from "lucide-react";
+import { BadgeCheck, MessageCircle, Search, SlidersHorizontal } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Brand } from "@/components/Brand";
 import { FirstMessageDialog } from "@/components/FirstMessageDialog";
 import { MemberAvatar } from "@/components/MemberPhoto";
 import { api } from "@/lib/api";
 import { actionError } from "@/lib/actionErrors";
 import { GENDERS, LANGUAGES, calcAge } from "@/lib/constants";
-import {
-  NAMIBIAN_TOWNS,
-  POST_CHIPS,
-  canonicalTown,
-  type PostChip,
-} from "../../../shared/board";
+import { NAMIBIAN_TOWNS, POST_CHIPS, canonicalTown, type PostChip } from "../../../shared/board";
 
 export const Route = createFileRoute("/_authenticated/people")({ component: People });
 
@@ -45,6 +39,7 @@ const ages = [
 
 function People() {
   const navigate = useNavigate();
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [deferred, setDeferred] = useState("");
   const [gender, setGender] = useState("");
@@ -55,6 +50,9 @@ function People() {
   const [target, setTarget] = useState<Person | null>(null);
   const [anonymous, setAnonymous] = useState(false);
   const [sending, setSending] = useState(false);
+  const filterCount = [gender, town, language, chip, age === "any" ? "" : age].filter(
+    Boolean,
+  ).length;
   const request = useMutation(api.conversations.request);
   const range = ages.find((item) => item.id === age) ?? ages[0];
   const people = useQuery(api.people.search, {
@@ -98,89 +96,93 @@ function People() {
   }
 
   return (
-    <main className="page-enter app-page page-width max-w-5xl pb-28">
+    <main className="page-enter app-page page-width max-w-4xl">
       <header className="py-4 md:py-6">
-        <div className="mb-4 lg:hidden">
-          <Brand to="/board" />
-        </div>
-        <p className="eyebrow">Namibia</p>
-        <h1 className="mt-2 text-4xl font-semibold tracking-[-.06em]">People</h1>
-        <p className="mt-2 max-w-lg text-sm text-white/45">
-          Search members who are visible. A first hello lands in their requests.
-        </p>
-        <label className="relative mt-5 block max-w-xl">
-          <span className="sr-only">Search people</span>
-          <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-white/30" />
-          <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search name or town"
-            className="field-input h-12 w-full rounded-full pl-11"
-          />
-        </label>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <FilterChip active={gender === ""} onClick={() => setGender("")}>
-            Anyone
-          </FilterChip>
-          {GENDERS.map((item) => (
-            <FilterChip
-              key={item.value}
-              active={gender === item.value}
-              onClick={() => setGender(item.value)}
-            >
-              {item.label}
-            </FilterChip>
-          ))}
-        </div>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {ages.map((item) => (
-            <FilterChip key={item.id} active={age === item.id} onClick={() => setAge(item.id)}>
-              {item.label}
-            </FilterChip>
-          ))}
-          <select
-            value={town}
-            onChange={(event) => setTown(event.target.value)}
-            className="field-input !h-9 !min-h-0 !w-auto min-w-32 rounded-full px-3 text-xs font-semibold"
-            aria-label="Town"
+        <h1 className="sr-only">People</h1>
+        <div className="flex items-center gap-2">
+          <label className="relative min-w-0 flex-1">
+            <span className="sr-only">Search people</span>
+            <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-white/30" />
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search name or town"
+              className="field-input h-12 w-full rounded-full pl-11"
+            />
+          </label>
+          <button
+            type="button"
+            aria-expanded={filtersOpen}
+            aria-controls="people-filters"
+            onClick={() => setFiltersOpen(!filtersOpen)}
+            className="inline-flex h-12 shrink-0 items-center gap-2 rounded-full border border-white/15 px-4 text-sm font-semibold hover:bg-white/5"
           >
-            <option value="">Any town</option>
-            {NAMIBIAN_TOWNS.map((item) => (
-              <option key={item} value={canonicalTown(item)}>
-                {item}
-              </option>
-            ))}
-          </select>
-          <select
-            value={language}
-            onChange={(event) => setLanguage(event.target.value)}
-            className="field-input !h-9 !min-h-0 !w-auto min-w-32 rounded-full px-3 text-xs font-semibold"
-            aria-label="Language"
-          >
-            <option value="">Any language</option>
-            {LANGUAGES.map((item) => (
-              <option key={item} value={item}>
-                {item}
-              </option>
-            ))}
-          </select>
+            <SlidersHorizontal className="size-4 text-primary" />
+            Filters{" "}
+            {filterCount > 0 && (
+              <span className="rounded-full bg-primary/15 px-1.5 text-xs text-primary">
+                {filterCount}
+              </span>
+            )}
+          </button>
         </div>
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          <span className="mr-1 text-[11px] font-bold uppercase tracking-[.14em] text-white/30">
-            Posting
-          </span>
-          <FilterChip active={chip === ""} onClick={() => setChip("")}>
-            Anyone
-          </FilterChip>
-          {POST_CHIPS.map((item) => (
-            <FilterChip
-              key={item.value}
-              active={chip === item.value}
-              onClick={() => setChip(item.value)}
-            >
-              {item.label}
-            </FilterChip>
-          ))}
+        <div id="people-filters" hidden={!filtersOpen}>
+          <div className="mt-3 grid grid-cols-2 gap-3 rounded-2xl border border-white/10 bg-[#1a1a17] p-4 sm:grid-cols-3">
+            <label className="filter-field">
+              Gender
+              <select value={gender} onChange={(event) => setGender(event.target.value)}>
+                <option value="">Anyone</option>
+                {GENDERS.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="filter-field">
+              Age
+              <select value={age} onChange={(event) => setAge(event.target.value as typeof age)}>
+                {ages.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="filter-field">
+              Town
+              <select value={town} onChange={(event) => setTown(event.target.value)}>
+                <option value="">Any town</option>
+                {NAMIBIAN_TOWNS.map((item) => (
+                  <option key={item} value={canonicalTown(item)}>
+                    {item}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="filter-field">
+              Language
+              <select value={language} onChange={(event) => setLanguage(event.target.value)}>
+                <option value="">Any language</option>
+                {LANGUAGES.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="filter-field">
+              Posting
+              <select value={chip} onChange={(event) => setChip(event.target.value as typeof chip)}>
+                <option value="">Any post status</option>
+                {POST_CHIPS.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
         </div>
       </header>
       <div className="stagger-in grid gap-3 sm:grid-cols-2">
@@ -194,19 +196,17 @@ function People() {
           return (
             <article
               key={person._id}
-              className="flex min-w-0 flex-col rounded-[1.4rem] border border-white/10 bg-[#1a1a17] p-3"
+              className="flex min-w-0 items-center gap-3 rounded-2xl border border-white/10 bg-[#1a1a17] p-4"
             >
               <button
                 type="button"
-                onClick={() =>
-                  void navigate({ to: "/profile/$id", params: { id: person._id } })
-                }
-                className="flex min-w-0 items-start gap-3 text-left"
+                onClick={() => void navigate({ to: "/profile/$id", params: { id: person._id } })}
+                className="flex min-w-0 flex-1 items-center gap-3 text-left"
               >
                 <MemberAvatar
                   src={person.photo}
                   name={person.displayName}
-                  className="h-16 w-16 shrink-0 rounded-2xl"
+                  className="size-12 shrink-0 rounded-full"
                 />
                 <span className="min-w-0 flex-1">
                   <span className="flex min-w-0 items-center gap-1 font-semibold">
@@ -222,31 +222,29 @@ function People() {
                     {person.town || "Namibia"}
                   </span>
                   {person.bio ? (
-                    <span className="mt-1 line-clamp-2 block text-sm leading-snug text-white/55">
+                    <span className="mt-1 line-clamp-2 text-sm leading-snug text-white/60">
                       {person.bio}
+                    </span>
+                  ) : null}
+                  {person.livePost ? (
+                    <span className="mt-1 block truncate text-xs font-medium text-primary">
+                      {person.livePost.chipLabel} · {person.livePost.town}
                     </span>
                   ) : null}
                 </span>
               </button>
-              <div className="mt-3 flex items-center justify-between gap-3">
-                {person.livePost ? (
-                  <span className="min-w-0 truncate rounded-full bg-primary/15 px-2.5 py-1 text-[11px] font-semibold text-primary">
-                    {person.livePost.chipLabel} · {person.livePost.town}
-                  </span>
-                ) : (
-                  <span className="text-xs text-white/30">No post today</span>
-                )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAnonymous(false);
-                    setTarget(person);
-                  }}
-                  className="tap inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3 text-xs font-semibold text-white"
-                >
-                  <MessageCircle className="h-3.5 w-3.5" /> Message
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setAnonymous(false);
+                  setTarget(person);
+                }}
+                aria-label={`Message ${person.displayName}`}
+                title={`Message ${person.displayName}`}
+                className="tap ml-auto grid size-11 shrink-0 place-items-center rounded-full bg-primary/12 text-primary hover:bg-primary/20"
+              >
+                <MessageCircle className="size-5" />
+              </button>
             </article>
           );
         })}
@@ -272,27 +270,5 @@ function People() {
         onSend={(text) => void send(text)}
       />
     </main>
-  );
-}
-
-function FilterChip({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  children: string;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`tap rounded-full px-3 py-1.5 text-xs font-semibold ${
-        active ? "bg-primary text-white" : "bg-white/8 text-white/60"
-      }`}
-    >
-      {children}
-    </button>
   );
 }

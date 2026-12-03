@@ -49,19 +49,20 @@ export function NotificationCenter({ variant }: { variant: "desktop" | "mobile" 
           className={
             desktop
               ? "app-nav-link relative w-full"
-              : `mobile-nav-item relative ${open ? "text-primary" : "text-white/48"}`
+              : `mobile-nav-item relative ${open ? "text-primary" : "text-white/60"}`
           }
           aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
+          title="Alerts"
         >
           <span className={`relative ${desktop ? "" : `nav-icon-well ${open ? "nav-icon-well-active" : ""}`}`}>
-            <Bell className="h-[18px] w-[18px]" strokeWidth={open || desktop ? 2.2 : 1.8} />
+            <Bell className={desktop ? "size-[18px]" : "size-5"} strokeWidth={open || desktop ? 2.2 : 1.8} />
             {unread ? (
               <span className="absolute -right-2 -top-1.5 grid min-h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[9px] font-black leading-none text-white">
                 {unread > 9 ? "9+" : unread}
               </span>
             ) : null}
           </span>
-          <span>Alerts</span>
+          {desktop && <span>Alerts</span>}
         </button>
       </SheetTrigger>
       <SheetContent

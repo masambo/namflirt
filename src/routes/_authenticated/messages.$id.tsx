@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { actionError } from "@/lib/actionErrors";
 import { MemberAvatar } from "@/components/MemberPhoto";
+import { MemberActionsMenu } from "@/components/MemberActionsMenu";
 import { ReportDialog, type ReportReason } from "@/components/ReportDialog";
 import { isOnline, presenceLabel } from "@/lib/presence";
 import type { Message, Profile } from "@/lib/types";
@@ -37,9 +38,7 @@ function ConversationView() {
   const { id } = Route.useParams();
   const navigate = useNavigate();
   const detail = useQuery(api.conversations.detail, { conversationId: id }) as
-    | Detail
-    | null
-    | undefined;
+    Detail | null | undefined;
   const sendMessage = useMutation(api.conversations.send);
   const markRead = useMutation(api.conversations.markRead);
   const reveal = useMutation(api.conversations.reveal);
@@ -52,7 +51,7 @@ function ConversationView() {
   const [reportOpen, setReportOpen] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [now, setNow] = useState(Date.now());
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const messageList = useRef<HTMLDivElement>(null);
   const openedMessages = useRef<{ id: string; ids: Set<string> } | null>(null);
   const messageCount = detail?.messages.length;
   if (detail && openedMessages.current?.id !== id) {
@@ -63,8 +62,9 @@ function ConversationView() {
   }
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [detail?.messages.length]);
+    const list = messageList.current;
+    if (list) list.scrollTop = list.scrollHeight;
+  }, [id, messageCount]);
 
   useEffect(() => {
     const interval = window.setInterval(() => setNow(Date.now()), 30_000);
@@ -98,7 +98,9 @@ function ConversationView() {
       }
     } catch {
       setText(body);
-      toast.error("Message not sent", { description: "Your message is still here. Please try again." });
+      toast.error("Message not sent", {
+        description: "Your message is still here. Please try again.",
+      });
     } finally {
       setBusy(false);
     }
@@ -141,10 +143,7 @@ function ConversationView() {
   const otherOnline = !detail.anonymous && isOnline(other?.lastActive, now);
   const canWrite = !detail.incomingRequest && !detail.ignored;
   return (
-    <div
-      key={id}
-      className="chat-panel page-enter flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#181816] sm:rounded-[2rem]"
-    >
+    <div key={id} className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-[#181816]">
       <header className="flex items-center gap-3 border-b border-white/8 px-4 py-3.5">
         <Link to="/messages" aria-label="Back to conversations" className="icon-button md:hidden">
           <ArrowLeft className="h-4 w-4" />
@@ -187,8 +186,20 @@ function ConversationView() {
             </div>
           </Link>
         )}
+        <MemberActionsMenu
+          label="Conversation options"
+          onReport={() => setReportOpen(true)}
+          onBlock={async () => {
+            await block({ conversationId: id });
+            toast.success("Blocked. Their posts and messages are hidden.");
+            await navigate({ to: "/messages" });
+          }}
+        />
       </header>
-      <div className="min-h-0 flex-1 overscroll-contain overflow-y-auto px-4 py-6 sm:px-6">
+      <div
+        ref={messageList}
+        className="min-h-0 flex-1 overscroll-contain overflow-y-auto px-4 py-5 sm:px-6"
+      >
         {detail.canReveal ? (
           <button
             type="button"
@@ -201,7 +212,8 @@ function ConversationView() {
         <div className="space-y-2.5">
           {detail.messages.map((message) => {
             const mine = message.senderProfileId === detail.viewerProfileId;
-            const arrived = openedMessages.current?.id === id && !openedMessages.current.ids.has(message._id);
+            const arrived =
+              openedMessages.current?.id === id && !openedMessages.current.ids.has(message._id);
             return (
               <div key={message._id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
                 <div
@@ -233,7 +245,6 @@ function ConversationView() {
             );
           })}
         </div>
-        <div ref={bottomRef} />
       </div>
       {detail.incomingRequest ? (
         <div className="grid grid-cols-2 gap-2 border-t border-white/8 p-3">
@@ -267,6 +278,7 @@ function ConversationView() {
             value={text}
             onChange={(event) => setText(event.target.value)}
             placeholder="Write a message"
+            aria-label="Write a message"
             maxLength={1000}
             className="field-input h-12 min-h-12 min-w-0 flex-1 rounded-full"
           />
@@ -280,22 +292,6 @@ function ConversationView() {
           </button>
         </form>
       ) : null}
-      <div className="flex justify-center gap-4 px-4 pb-3 text-[11px] font-semibold text-white/35">
-        <button type="button" onClick={() => setReportOpen(true)} className="hover:text-white">
-          Report
-        </button>
-        <button
-          type="button"
-          onClick={async () => {
-            await block({ conversationId: id });
-            toast.success("Blocked. Their posts and messages are hidden.");
-            await navigate({ to: "/messages" });
-          }}
-          className="hover:text-white"
-        >
-          Block
-        </button>
-      </div>
       <ReportDialog
         open={reportOpen}
         title="Report this chat"

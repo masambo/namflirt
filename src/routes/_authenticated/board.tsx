@@ -1,11 +1,12 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
-import { BadgeCheck, Trash2 } from "lucide-react";
+import { BadgeCheck, ChevronDown, SquarePen, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Brand } from "@/components/Brand";
 import { FirstMessageDialog } from "@/components/FirstMessageDialog";
 import { MemberAvatar } from "@/components/MemberPhoto";
+import { MemberActionsMenu } from "@/components/MemberActionsMenu";
 import { ReportDialog, type ReportReason } from "@/components/ReportDialog";
 import { api } from "@/lib/api";
 import { actionError } from "@/lib/actionErrors";
@@ -59,14 +60,14 @@ function Board() {
   const [audience, setAudience] = useState<PostAudience>("everyone");
   const [anonymous, setAnonymous] = useState(false);
   const [posting, setPosting] = useState(false);
+  const [composing, setComposing] = useState(false);
   const [messagePost, setMessagePost] = useState<BoardPost | null>(null);
   const [messageAnonymous, setMessageAnonymous] = useState(false);
   const [sending, setSending] = useState(false);
   const [reportTarget, setReportTarget] = useState<string | null>(null);
   const [reporting, setReporting] = useState(false);
   const feed = useQuery(api.posts.feed, ready ? { town: town || undefined } : "skip") as
-    | { posts: BoardPost[]; postingToday: number; homeTown: string }
-    | undefined;
+    { posts: BoardPost[]; postingToday: number; homeTown: string } | undefined;
   const createPost = useMutation(api.posts.create);
   const removePost = useMutation(api.posts.remove);
   const reply = useMutation(api.posts.reply);
@@ -101,6 +102,7 @@ function Board() {
         return;
       }
       setBody("");
+      setComposing(false);
       toast.success(anonymous ? "Posted anonymously." : "Posted to the board.");
     } catch {
       toast.error("Post not published", { description: "Please try again." });
@@ -145,7 +147,10 @@ function Board() {
       })) as ActionResult;
       const error = actionError(result);
       if (error) toast.error(error.title, { description: error.description });
-      else toast.success(result.status === "already_reported" ? "Report already received." : "Report received.");
+      else
+        toast.success(
+          result.status === "already_reported" ? "Report already received." : "Report received.",
+        );
       setReportTarget(null);
     } catch {
       toast.error("Report not sent");
@@ -155,13 +160,14 @@ function Board() {
   }
 
   return (
-    <main className="page-enter app-page page-width max-w-xl pb-28">
+    <main className="page-enter app-page page-width max-w-2xl">
       <header className="py-4 md:py-6">
-        <div className="mb-4 lg:hidden">
-          <Brand to="/board" />
-        </div>
-        <div className="flex justify-center">
-          <label className="w-full max-w-xs">
+        <h1 className="sr-only">Town board</h1>
+        <div className="flex items-center justify-between gap-3">
+          <div className="shrink-0 lg:hidden">
+            <Brand to="/board" />
+          </div>
+          <label className="min-w-0 max-w-full">
             <span className="sr-only">Town</span>
             <select
               value={town}
@@ -177,7 +183,7 @@ function Board() {
             </select>
           </label>
         </div>
-        <p className="mt-3 text-center text-sm text-white/45">
+        <p className="mt-3 text-sm text-white/60">
           {feed ? postingLine(feed.postingToday, town) : "Loading the board"}
         </p>
       </header>
@@ -191,64 +197,82 @@ function Board() {
         </section>
       ) : null}
 
-      <section className="rounded-[1.6rem] border border-white/10 bg-[#1a1a17] p-4">
-        <h1 className="text-lg font-semibold tracking-[-.03em]">Post to {place}</h1>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {POST_CHIPS.map((item) => (
+      <section className="rounded-2xl border border-white/10 bg-[#1a1a17]">
+        <button
+          type="button"
+          aria-expanded={composing}
+          aria-controls="board-composer"
+          onClick={() => setComposing(!composing)}
+          className="flex w-full items-center gap-3 rounded-2xl p-4 text-left font-semibold hover:bg-white/[.025]"
+        >
+          <SquarePen className="size-5 text-primary" />
+          <span className="min-w-0 flex-1">Post to {town || viewer?.town || place}</span>
+          <ChevronDown className={`size-4 text-white/55 ${composing ? "rotate-180" : ""}`} />
+        </button>
+        <div id="board-composer" hidden={!composing} className="border-t border-white/8 px-4 pb-4">
+          <textarea
+            value={body}
+            onChange={(event) => setBody(event.target.value)}
+            maxLength={280}
+            rows={3}
+            aria-label="Post text"
+            placeholder="What are you looking for?"
+            className="field-input mt-4 min-h-24 w-full resize-none rounded-xl px-4 py-3"
+          />
+          <div className="mt-3 flex flex-wrap gap-2">
+            {POST_CHIPS.map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                onClick={() => setChip(item.value)}
+                aria-pressed={chip === item.value}
+                className={`tap rounded-full px-3 py-1.5 text-xs font-semibold ${
+                  chip === item.value ? "bg-primary text-white" : "bg-white/8 text-white/70"
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {POST_AUDIENCES.map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                onClick={() => setAudience(item.value)}
+                aria-pressed={audience === item.value}
+                className={`tap rounded-full border px-3 py-1.5 text-xs font-semibold ${
+                  audience === item.value
+                    ? "border-primary text-white"
+                    : "border-white/10 text-white/50"
+                }`}
+              >
+                For {item.label.toLowerCase()}
+              </button>
+            ))}
+          </div>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
             <button
-              key={item.value}
               type="button"
-              onClick={() => setChip(item.value)}
-              className={`tap rounded-full px-3 py-1.5 text-xs font-semibold ${
-                chip === item.value ? "bg-primary text-white" : "bg-white/8 text-white/70"
+              onClick={() => setAnonymous((current) => !current)}
+              aria-pressed={anonymous}
+              className={`tap min-w-0 rounded-full border px-3 py-2 text-xs font-semibold ${
+                anonymous
+                  ? "border-primary bg-primary/15 text-white"
+                  : "border-white/10 text-white/55"
               }`}
             >
-              {item.label}
+              {anonymous ? "Post anonymously" : "Post as me"}
             </button>
-          ))}
-        </div>
-        <textarea
-          value={body}
-          onChange={(event) => setBody(event.target.value)}
-          maxLength={280}
-          rows={3}
-          placeholder="What are you looking for?"
-          className="field-input mt-3 min-h-24 w-full resize-none rounded-2xl px-4 py-3"
-        />
-        <div className="mt-3 flex flex-wrap gap-2">
-          {POST_AUDIENCES.map((item) => (
             <button
-              key={item.value}
               type="button"
-              onClick={() => setAudience(item.value)}
-              className={`tap rounded-full border px-3 py-1.5 text-xs font-semibold ${
-                audience === item.value
-                  ? "border-primary text-white"
-                  : "border-white/10 text-white/50"
-              }`}
+              disabled={posting || !body.trim()}
+              onClick={() => void publish()}
+              className="tap inline-flex h-11 shrink-0 items-center rounded-full bg-primary px-5 text-sm font-semibold text-white disabled:opacity-40"
             >
-              For {item.label.toLowerCase()}
+              {posting ? "Posting…" : "Post"}
             </button>
-          ))}
-        </div>
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={() => setAnonymous((current) => !current)}
-            className={`tap min-w-0 rounded-full border px-3 py-2 text-xs font-semibold ${
-              anonymous ? "border-primary bg-primary/15 text-white" : "border-white/10 text-white/55"
-            }`}
-          >
-            {anonymous ? "Post anonymously" : "Post as me"}
-          </button>
-          <button
-            type="button"
-            disabled={posting || !body.trim()}
-            onClick={() => void publish()}
-            className="tap inline-flex h-11 shrink-0 items-center rounded-full bg-primary px-5 text-sm font-semibold text-white disabled:opacity-40"
-          >
-            {posting ? "Posting…" : "Post"}
-          </button>
+          </div>
         </div>
       </section>
 
@@ -259,7 +283,10 @@ function Board() {
             ))
           : null}
         {feed?.posts.map((post) => (
-          <article key={post._id} className="rounded-[1.6rem] border border-white/10 bg-[#1a1a17] p-4">
+          <article
+            key={post._id}
+            className="rounded-2xl border border-white/10 bg-[#1a1a17] p-4 sm:p-5"
+          >
             <div className="flex items-center gap-3">
               {post.author ? (
                 <MemberAvatar
@@ -288,22 +315,39 @@ function Board() {
                   <p className="truncate font-semibold">{post.label}</p>
                 )}
                 <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-white/40">
-                  <span className="rounded-full bg-primary px-2 py-0.5 font-semibold text-white">
+                  <span className="rounded-full bg-primary/10 px-2 py-0.5 font-semibold text-primary">
                     {post.chipLabel}
                   </span>
                   <span>
                     {postedAgo(post.createdAt)} · {post.town}
-                    {post.audienceLabel === "Everyone" ? "" : ` · For ${post.audienceLabel.toLowerCase()}`}
+                    {post.audienceLabel === "Everyone"
+                      ? ""
+                      : ` · For ${post.audienceLabel.toLowerCase()}`}
                     {post.isMine ? " · You" : ""}
                   </span>
                 </p>
               </div>
+              {!post.isMine && (
+                <MemberActionsMenu
+                  label={`Options for post by ${post.label}`}
+                  onReport={() => setReportTarget(post._id)}
+                  onBlock={async () => {
+                    const result = (await blockPost({ postId: post._id })) as ActionResult;
+                    const error = actionError(result);
+                    if (error) toast.error(error.title, { description: error.description });
+                    else toast.success("Blocked. Their posts and messages are hidden.");
+                  }}
+                />
+              )}
             </div>
-            <p className="mt-4 text-[15px] leading-relaxed text-white/85 [overflow-wrap:anywhere]">{post.body}</p>
+            <p className="mt-4 text-[15px] leading-relaxed text-white/85 [overflow-wrap:anywhere]">
+              {post.body}
+            </p>
             {post.isMine ? (
               <div className="mt-4 flex items-center justify-between gap-3">
                 <p className="text-xs text-white/40">
-                  {post.messageCount ?? 0} {post.messageCount === 1 ? "person messaged" : "people messaged"}
+                  {post.messageCount ?? 0}{" "}
+                  {post.messageCount === 1 ? "person messaged" : "people messaged"}
                 </p>
                 <button
                   type="button"
@@ -337,25 +381,6 @@ function Board() {
                 </button>
               </div>
             )}
-            {post.isMine ? null : (
-              <div className="mt-3 flex gap-4 text-[11px] font-semibold text-white/35">
-                <button type="button" onClick={() => setReportTarget(post._id)} className="hover:text-white">
-                  Report
-                </button>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const result = (await blockPost({ postId: post._id })) as ActionResult;
-                    const error = actionError(result);
-                    if (error) toast.error(error.title, { description: error.description });
-                    else toast.success("Blocked. Their posts and messages are hidden.");
-                  }}
-                  className="hover:text-white"
-                >
-                  Block
-                </button>
-              </div>
-            )}
           </article>
         ))}
         {feed && !feed.posts.length ? (
@@ -370,9 +395,7 @@ function Board() {
         open={Boolean(messagePost)}
         title={messageAnonymous ? "Message anonymously" : "Message"}
         description={
-          messagePost
-            ? `This goes to ${messagePost.label} and lands in their requests.`
-            : ""
+          messagePost ? `This goes to ${messagePost.label} and lands in their requests.` : ""
         }
         anonymous={messageAnonymous}
         busy={sending}
