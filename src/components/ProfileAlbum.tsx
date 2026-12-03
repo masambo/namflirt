@@ -71,10 +71,10 @@ export function ProfileAlbum({
   const current = photos[index];
   return (
     <Dialog open={full} onOpenChange={setFull}>
-      <div className="flex h-full min-h-0 flex-col overflow-hidden bg-[#201c1d]">
-        <div className="relative min-h-0 flex-1 touch-pan-y touch-pinch-zoom" {...swipe}>
+      <div className={`flex h-full min-h-0 flex-col overflow-hidden bg-[#201c1d] ${caption ? "collection-album" : ""}`}>
+        {caption && current && <img aria-hidden="true" alt="" src={current} className="collection-backdrop" />}
+        <div className={`relative min-h-0 flex-1 touch-pan-y touch-pinch-zoom ${caption ? "collection-print" : ""}`} {...swipe}>
           <AlbumPhoto key={current} src={current} name={name} index={index} />
-          {caption && <div className="album-caption">{caption}</div>}
           {current && (
             <DialogTrigger asChild>
               <button
@@ -93,8 +93,9 @@ export function ProfileAlbum({
             </DialogTrigger>
           )}
         </div>
+        {caption && <div className="collection-caption">{caption}</div>}
         {photos.length > 1 && (
-          <div className="flex shrink-0 items-center gap-1 border-t border-white/10 bg-[#151415] px-3 py-1">
+          <div className={`relative flex shrink-0 items-center gap-1 px-3 py-1 ${caption ? "collection-thumbnails" : "border-t border-white/10 bg-[#151415]"}`}>
             <div aria-label="Choose a photo" className="flex min-w-0 flex-1 overflow-x-auto">
               {photos.map((photo, i) => (
                 <button

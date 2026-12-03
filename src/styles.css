@@ -179,13 +179,59 @@
   height: 44px;
   place-items: center;
 }
-.album-caption {
+.collection-album {
+  position: relative;
+  isolation: isolate;
+  background: linear-gradient(135deg, #685053, #30292a 72%);
+  --print-margin: clamp(.9rem, 3vmin, 2rem);
+}
+.collection-backdrop {
   position: absolute;
-  inset: auto 0 0;
-  padding: clamp(3rem, 10vh, 7rem) clamp(1.25rem, 4vw, 3rem) 1.25rem;
-  background: linear-gradient(transparent, rgb(0 0 0 / .85));
-  color: white;
+  inset: -5%;
+  width: 110%;
+  height: 110%;
+  object-fit: cover;
+  filter: blur(35px) saturate(.75);
+  opacity: .43;
   pointer-events: none;
+}
+.collection-print,
+.collection-caption {
+  margin-inline: var(--print-margin);
+  background: #f7f1e6;
+  color: #302522;
+  transform: rotate(-.65deg);
+}
+.collection-print {
+  margin-top: var(--print-margin);
+  border: clamp(6px,1vmin,11px) solid #f7f1e6;
+  border-bottom: 0;
+  box-shadow: 0 4px 20px #140d1040;
+  overflow: hidden;
+}
+.collection-caption {
+  position: relative;
+  margin-bottom: var(--print-margin);
+  padding: clamp(.65rem, 1.8vmin, 1.2rem) clamp(.85rem, 2vmin, 1.5rem);
+  box-shadow: 0 10px 12px -9px #160d10aa;
+}
+.collection-thumbnails {
+  background: rgb(22 18 20 / .84);
+  color: #f7f1e6;
+}
+.collection-thumbnails img {
+  border-radius: 2px;
+  border: 2px solid #dfd3c0;
+}
+.collection-notes {
+  color: #352a25;
+  background: linear-gradient(105deg, #e8dece, #f8f2e8 12%, #f0e8db);
+  color-scheme: light;
+}
+@media (max-height: 500px) {
+  .collection-album { --print-margin: .375rem; }
+  .collection-caption { padding: .35rem .75rem; }
+  .collection-caption h1 { font-size: 1.35rem; }
 }
 .album-initial {
   background: radial-gradient(ellipse at 70% 20%, #844757, transparent 65%), linear-gradient(150deg, #512c3b, #211b27);

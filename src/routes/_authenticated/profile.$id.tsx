@@ -152,7 +152,7 @@ function MemberProfile({ id }: { id: string }) {
   const identity = (
     <>
       <div className="flex items-baseline gap-2">
-        <h1 className="min-w-0 text-balance break-words font-serif text-[clamp(2.1rem,6vw,4.75rem)] leading-none tracking-[-.045em]">
+        <h1 className="min-w-0 break-words font-serif text-[clamp(2rem,5vw,3.75rem)] italic leading-none tracking-[-.045em]">
           {target.displayName}
           {age ? <span className="ml-2 font-sans text-[.42em] font-medium">{age}</span> : null}
         </h1>
@@ -163,8 +163,8 @@ function MemberProfile({ id }: { id: string }) {
           />
         )}
       </div>
-      <p className="mt-2 flex items-center gap-1.5 text-sm text-white/85">
-        <MapPin className="size-4 shrink-0" />
+      <p className="mt-1.5 flex items-center gap-1.5 text-xs font-medium opacity-80">
+        <MapPin className="size-3.5 shrink-0" />
         {formatLocation(target)}
       </p>
     </>
@@ -211,27 +211,27 @@ function MemberProfile({ id }: { id: string }) {
             <span className="size-11" />
           )}
         </header>
-        <article className="grid min-h-0 overflow-hidden rounded-2xl border border-white/10 bg-[#1b1919] md:grid-cols-[minmax(0,1.25fr)_minmax(17rem,1fr)]">
+        <article className="grid min-h-0 overflow-hidden rounded-xl border border-white/10 bg-[#33292a] md:grid-cols-[minmax(0,1.5fr)_minmax(17rem,1fr)]">
           <div className={`min-h-0 min-w-0 ${showAbout ? "hidden md:block" : ""}`}>
             <ProfileAlbum photos={target.photos} name={target.displayName} caption={identity} />
           </div>
           <section
             aria-label="About this member"
-            className={`min-h-0 overflow-y-auto overscroll-contain p-5 md:block md:border-l md:border-white/10 md:p-8 ${showAbout ? "" : "hidden"}`}
+            className={`collection-notes min-h-0 overflow-y-auto overscroll-contain p-6 md:block md:p-8 lg:p-10 ${showAbout ? "" : "hidden"}`}
           >
             <div className="mb-5 md:hidden">{identity}</div>
-            <h2 className="mb-3 font-serif text-3xl tracking-tight">About</h2>
+            <h2 className="mb-4 border-t border-[#a78b77]/60 pt-4 text-xs font-bold uppercase tracking-[.14em]">About {target.displayName.split(" ")[0]}</h2>
             {target.bio && (
-              <p className="whitespace-pre-line break-words text-[1.05rem] leading-relaxed text-white/85">
+              <p className="whitespace-pre-line break-words font-serif text-[clamp(1.3rem,2.3vw,1.85rem)] leading-snug">
                 {target.bio}
               </p>
             )}
             {livePost && (
-              <p className="my-4 inline-flex rounded-full bg-primary/12 px-3 py-1.5 text-sm text-primary">
+              <p className="my-4 inline-flex border-l-2 border-[#9d4b65] pl-3 text-sm font-semibold text-[#83374e]">
                 {livePost.chipLabel} · {livePost.town}
               </p>
             )}
-            <dl className="mt-4 divide-y divide-white/10">
+            <dl className="mt-5 divide-y divide-[#392721]/15">
               <Detail label="Looking for" value={target.relationshipGoal} />
               <Detail label="Culture" value={target.tribe} />
               <Detail label="Languages" value={target.languages.join(", ")} />
@@ -241,12 +241,12 @@ function MemberProfile({ id }: { id: string }) {
             </dl>
             {target.hobbies.length > 0 && (
               <div className="mt-5">
-                <h3 className="text-xs font-semibold text-white/60">Interests</h3>
+                <h3 className="text-xs font-semibold text-[#695950]">Interests</h3>
                 <ul className="mt-2 flex flex-wrap gap-1.5">
                   {target.hobbies.map((hobby) => (
                     <li
                       key={hobby}
-                      className="rounded-full border border-white/15 px-3 py-1 text-sm"
+                      className="rounded-sm border border-[#392721]/20 px-2.5 py-1 font-serif text-base italic"
                     >
                       {hobby}
                     </li>
@@ -411,8 +411,8 @@ function ProfileLoadFeedback({ issue }: { issue: ProfileLoadIssue }) {
 function Detail({ label, value }: { label: string; value?: string }) {
   return value ? (
     <div className="grid grid-cols-[6rem_minmax(0,1fr)] gap-3 py-3 text-sm">
-      <dt className="text-white/55">{label}</dt>
-      <dd className="break-words text-white/90">{value}</dd>
+      <dt className="text-[#695950]">{label}</dt>
+      <dd className="break-words font-medium">{value}</dd>
     </div>
   ) : null;
 }
