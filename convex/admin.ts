@@ -2,6 +2,7 @@ import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/s
 import type { Doc, Id } from "./_generated/dataModel";
 import { ConvexError, v } from "convex/values";
 import { getAdminIdentity, requireAdmin } from "./authHelpers";
+import { clearPostPhoto } from "./posts";
 import { normalizePlan } from "./plans";
 
 const memberStatus = v.union(v.literal("active"), v.literal("suspended"));
@@ -184,6 +185,7 @@ export const reports = query({
             reporter: await reportMember(ctx, report.reporterProfileId),
             reported: await reportMember(ctx, report.reportedProfileId),
             postRemoved: Boolean(post?.removedAt),
+            postPhotoUrl: post?.photoId ? await ctx.storage.getUrl(post.photoId) : null,
           };
         }),
     );
@@ -310,6 +312,7 @@ export const removePost = mutation({
     const admin = await requireAdmin(ctx);
     const post = await ctx.db.get(postId);
     if (!post) throw new ConvexError("Post not found.");
+    await clearPostPhoto(ctx, post);
     await ctx.db.patch(postId, { removedAt: Date.now() });
     await audit(ctx, admin.userId, "post_removed", post.authorProfileId, String(postId));
     return { status: "removed" as const };

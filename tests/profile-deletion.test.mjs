@@ -22,6 +22,7 @@ registerHooks({
 const admin = await import("../convex/admin.ts");
 const profiles = await import("../convex/profiles.ts");
 const conversations = await import("../convex/conversations.ts");
+const posts = await import("../convex/posts.ts");
 const likes = await import("../convex/likes.ts");
 const notifications = await import("../convex/notifications.ts");
 const verification = await import("../convex/verification.ts");
@@ -253,6 +254,38 @@ test("the anonymous choice carries from a new request into the chat and notifica
   const before = structuredClone(tables);
   assert.equal((await conversations.request._handler(ctx, { ...args, anonymous: false })).status, "already_anonymous");
   assert.deepEqual(tables, before);
+});
+
+test("board posts accept free text without a tag and preserve the optional preset", async () => {
+  const { ctx, member, tables } = fixture("member-user");
+  member.dateOfBirth = "1992-01-01";
+  const fields = { town: "Rundu", anonymous: false, audience: "everyone", body: "Who wants to go hiking?" };
+  assert.equal((await posts.create._handler(ctx, { ...fields, body: " " })).status, "empty");
+  assert.equal((await posts.create._handler(ctx, fields)).status, "posted");
+  assert.equal((await posts.create._handler(ctx, { ...fields, chip: "weekend" })).status, "posted");
+  assert.deepEqual(tables.posts.map(p => p.chip), ["general", "weekend"]);
+});
+
+test("photo-only posts schedule cleanup, preserve anonymity, and release rejected uploads", async () => {
+  const { ctx, member, tables } = fixture("member-user");
+  member.dateOfBirth = "1992-01-01";
+  const deleted = [], scheduled = [];
+  ctx.storage = { store: async () => "attachment", delete: async id => deleted.push(id) };
+  ctx.scheduler = { runAt: async (...args) => scheduled.push(args) };
+  ctx.runMutation = (_, args) => posts.attachAndPublish._handler(ctx, args);
+  const fields = { town: "Rundu", anonymous: true, audience: "everyone", body: "", photo: new Uint8Array([255,216,255,224,255,217]).buffer };
+  assert.equal((await posts.createWithPhoto._handler(ctx, { ...fields, photo: new ArrayBuffer(8) })).status, "invalid_photo");
+  assert.equal((await posts.createWithPhoto._handler(ctx, { ...fields, body: "081 123 4567" })).status, "phone");
+  assert.deepEqual(deleted, ["attachment"]);
+  const { postId } = await posts.createWithPhoto._handler(ctx, fields);
+  const [post] = tables.posts;
+  assert.equal(post.anonymous, true);
+  assert.equal(post.photoId, "attachment");
+  assert.equal(scheduled[0][0], post.expiresAt);
+  await posts.remove._handler(ctx, { postId });
+  await posts.expirePhoto._handler(ctx, { postId });
+  assert.equal(post.photoId, undefined);
+  assert.deepEqual(deleted, ["attachment", "attachment"]);
 });
 
 test("members can request verification, with no duplicate pending requests or public selfie data", async () => {

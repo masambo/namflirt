@@ -1,4 +1,5 @@
 export const POST_TTL_MS = 24 * 60 * 60 * 1000;
+export const BOARD_PHOTO_MAX_BYTES = 640 * 1024;
 export const NEW_ACCOUNT_MS = 3 * 24 * 60 * 60 * 1000;
 
 export const POST_CHIPS = [
@@ -72,6 +73,7 @@ export function withinLimit(used: number, limit: number | null) {
 }
 
 export function chipLabel(chip: string) {
+  if (chip === "general") return "Board post";
   return POST_CHIPS.find((item) => item.value === chip)?.label ?? chip;
 }
 

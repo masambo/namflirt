@@ -77,6 +77,7 @@ interface AdminReport {
   reason: string;
   details?: string;
   postId?: string;
+  postPhotoUrl?: string | null;
   postRemoved?: boolean;
   status: "open" | "resolved" | "dismissed";
   createdAt: number;
@@ -477,6 +478,7 @@ function Reports() {
               </div>
               <p className="text-sm leading-relaxed text-white/55">
                 {report.details || "No additional details were provided."}
+                {report.postPhotoUrl && <img src={report.postPhotoUrl} alt="Reported post attachment" loading="lazy" className="mt-2 max-h-60 rounded-lg object-contain" />}
               </p>
               {report.status === "open" ? (
                 <div className="flex gap-2 xl:justify-end">

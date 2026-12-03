@@ -1,9 +1,19 @@
-import { mutation, query, type QueryCtx } from "./_generated/server";
+import {
+  action,
+  internalMutation,
+  mutation,
+  query,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
+import { internal } from "./_generated/api";
+import { requireClerkUserId } from "./authHelpers";
 import type { Doc, Id } from "./_generated/dataModel";
 import { v } from "convex/values";
 import { isProfileActive } from "../shared/profileStatus";
 import {
   POST_TTL_MS,
+  BOARD_PHOTO_MAX_BYTES,
   ageFromDateOfBirth,
   anonymousLabel,
   audienceLabel,
@@ -62,7 +72,8 @@ export async function liveNamedPosts(ctx: QueryCtx, now = Date.now()) {
   return posts.filter((post) => !post.anonymous && isLivePost(post, now));
 }
 
-function presentPost(
+async function presentPost(
+  ctx: QueryCtx,
   post: Doc<"posts">,
   viewerId: Id<"profiles"> | null,
   author: Doc<"profiles"> | null,
@@ -73,6 +84,7 @@ function presentPost(
     _id: post._id,
     town: post.town,
     body: post.body,
+    photoUrl: post.photoId && isLivePost(post) ? await ctx.storage.getUrl(post.photoId) : null,
     chip: post.chip,
     chipLabel: chipLabel(post.chip),
     audience: post.audience,
@@ -115,10 +127,10 @@ export const feed = query({
       const author = authors.get(key) ?? null;
       if (!isProfileActive(author) || blocked.has(key)) continue;
       if (post.createdAt >= startOfDay) postersToday.add(key);
-      posts.push(presentPost(post, viewer._id, author));
+      if (posts.length < 80) posts.push(presentPost(ctx, post, viewer._id, author));
     }
     return {
-      posts: posts.slice(0, 80),
+      posts: await Promise.all(posts),
       postingToday: postersToday.size,
       homeTown: canonicalTown(viewer.town ?? ""),
     };
@@ -135,7 +147,7 @@ export const mine = query({
       .withIndex("by_author", (q) => q.eq("authorProfileId", viewer._id))
       .order("desc")
       .take(30);
-    return posts.map((post) => presentPost(post, viewer._id, viewer));
+    return Promise.all(posts.map((post) => presentPost(ctx, post, viewer._id, viewer)));
   },
 });
 
@@ -155,55 +167,121 @@ export const forProfile = query({
   },
 });
 
-export const create = mutation({
+const postFields = {
+  town: v.string(),
+  body: v.string(),
+  chip: v.optional(chip),
+  audience,
+  anonymous: v.boolean(),
+};
+
+async function publishPost(
+  ctx: MutationCtx,
   args: {
-    town: v.string(),
-    body: v.string(),
-    chip,
-    audience,
-    anonymous: v.boolean(),
+    town: string;
+    body: string;
+    chip?: Doc<"posts">["chip"];
+    audience: Doc<"posts">["audience"];
+    anonymous: boolean;
   },
-  handler: async (ctx, args) => {
-    const viewer = await requireViewer(ctx);
-    const blocked = gate(viewer);
-    if (blocked) return { status: blocked };
-    const town = canonicalTown(args.town);
-    if (town.length < 2) return { status: "town" as const };
-    const body = args.body.trim().slice(0, 280);
-    if (!body) return { status: "empty" as const };
-    if (containsPhoneNumber(body)) return { status: "phone" as const };
-    const limits = boardLimits(normalizePlan(viewer.plan), viewer._creationTime);
-    if (!withinLimit(usedToday(viewer, "postsUsedToday"), limits.postsPerDay)) {
-      return { status: "plan_limit" as const, kind: "posts" as const, limit: limits.postsPerDay };
-    }
+  photoId?: Id<"_storage">,
+) {
+  const viewer = await requireViewer(ctx);
+  const blocked = gate(viewer);
+  if (blocked) return { status: blocked };
+  const town = canonicalTown(args.town);
+  if (town.length < 2) return { status: "town" as const };
+  const body = args.body.trim().slice(0, 280);
+  if (!body && !photoId) return { status: "empty" as const };
+  if (containsPhoneNumber(body)) return { status: "phone" as const };
+  const limits = boardLimits(normalizePlan(viewer.plan), viewer._creationTime);
+  if (!withinLimit(usedToday(viewer, "postsUsedToday"), limits.postsPerDay)) {
+    return { status: "plan_limit" as const, kind: "posts" as const, limit: limits.postsPerDay };
+  }
+  if (
+    args.anonymous &&
+    !withinLimit(usedToday(viewer, "anonymousPostsUsedToday"), limits.anonymousPostsPerDay)
+  ) {
+    return {
+      status: "plan_limit" as const,
+      kind: "anonymous_posts" as const,
+      limit: limits.anonymousPostsPerDay,
+    };
+  }
+  const createdAt = Date.now();
+  const postId = await ctx.db.insert("posts", {
+    authorProfileId: viewer._id,
+    town,
+    body,
+    chip: args.chip ?? "general",
+    photoId,
+    audience: args.audience,
+    anonymous: args.anonymous,
+    createdAt,
+    expiresAt: createdAt + POST_TTL_MS,
+    messageCount: 0,
+  });
+  if (photoId)
+    await ctx.scheduler.runAt(createdAt + POST_TTL_MS, internal.posts.expirePhoto, { postId });
+  await bumpToday(
+    ctx,
+    viewer,
+    args.anonymous ? ["postsUsedToday", "anonymousPostsUsedToday"] : ["postsUsedToday"],
+  );
+  return { status: "posted" as const, postId };
+}
+
+export const create = mutation({
+  args: postFields,
+  handler: (ctx, args) => publishPost(ctx, args),
+});
+
+export const attachAndPublish = internalMutation({
+  args: { ...postFields, photoId: v.id("_storage") },
+  handler: (ctx, args) => publishPost(ctx, args, args.photoId),
+});
+
+export const createWithPhoto = action({
+  args: { ...postFields, photo: v.bytes() },
+  handler: async (
+    ctx,
+    { photo, ...fields },
+  ): Promise<{ status: string; postId?: Id<"posts">; kind?: string; limit?: number | null }> => {
+    await requireClerkUserId(ctx);
+    const bytes = new Uint8Array(photo);
     if (
-      args.anonymous &&
-      !withinLimit(usedToday(viewer, "anonymousPostsUsedToday"), limits.anonymousPostsPerDay)
+      bytes.length > BOARD_PHOTO_MAX_BYTES ||
+      bytes[0] !== 0xff ||
+      bytes[1] !== 0xd8 ||
+      bytes[2] !== 0xff ||
+      bytes.at(-2) !== 0xff ||
+      bytes.at(-1) !== 0xd9
     ) {
-      return {
-        status: "plan_limit" as const,
-        kind: "anonymous_posts" as const,
-        limit: limits.anonymousPostsPerDay,
-      };
+      return { status: "invalid_photo" };
     }
-    const createdAt = Date.now();
-    const postId = await ctx.db.insert("posts", {
-      authorProfileId: viewer._id,
-      town,
-      body,
-      chip: args.chip,
-      audience: args.audience,
-      anonymous: args.anonymous,
-      createdAt,
-      expiresAt: createdAt + POST_TTL_MS,
-      messageCount: 0,
-    });
-    await bumpToday(
-      ctx,
-      viewer,
-      args.anonymous ? ["postsUsedToday", "anonymousPostsUsedToday"] : ["postsUsedToday"],
-    );
-    return { status: "posted" as const, postId };
+    const photoId = await ctx.storage.store(new Blob([photo], { type: "image/jpeg" }));
+    let published = false;
+    try {
+      const result = await ctx.runMutation(internal.posts.attachAndPublish, { ...fields, photoId });
+      published = result.status === "posted";
+      return result;
+    } finally {
+      if (!published) await ctx.storage.delete(photoId);
+    }
+  },
+});
+
+export async function clearPostPhoto(ctx: MutationCtx, post: Doc<"posts">) {
+  if (!post.photoId) return;
+  await ctx.storage.delete(post.photoId);
+  await ctx.db.patch(post._id, { photoId: undefined });
+}
+
+export const expirePhoto = internalMutation({
+  args: { postId: v.id("posts") },
+  handler: async (ctx, { postId }) => {
+    const post = await ctx.db.get(postId);
+    if (post) await clearPostPhoto(ctx, post);
   },
 });
 
@@ -213,6 +291,7 @@ export const remove = mutation({
     const viewer = await requireViewer(ctx);
     const post = await ctx.db.get(postId);
     if (!post || post.authorProfileId !== viewer._id) return { status: "not_found" as const };
+    await clearPostPhoto(ctx, post);
     await ctx.db.patch(postId, { removedAt: Date.now() });
     return { status: "removed" as const };
   },
@@ -255,7 +334,10 @@ export const report = mutation({
       .filter((q) => q.eq(q.field("status"), "open"))
       .first();
     if (existing) return { status: "already_reported" as const };
-    const note = [`Post: ${post.body}`, details?.trim()].filter(Boolean).join("\n").slice(0, 500);
+    const note = [`Post: ${post.body || "Photo"}`, details?.trim()]
+      .filter(Boolean)
+      .join("\n")
+      .slice(0, 500);
     await ctx.db.insert("reports", {
       reporterProfileId: viewer._id,
       reportedProfileId: post.authorProfileId,

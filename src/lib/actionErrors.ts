@@ -34,6 +34,7 @@ export function actionError(result: { status: string; kind?: string; limit?: num
     };
   }
   const copy: Record<string, { title: string; description: string }> = {
+    invalid_photo: { title: "Photo not accepted", description: "Choose another photo and try again." },
     already_named: {
       title: "Message not sent",
       description: "Your name is already visible in this chat. Turn off Anonymous to send with your name.",

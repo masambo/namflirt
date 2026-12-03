@@ -27,7 +27,7 @@ export const Route = createFileRoute("/_authenticated/me")({ component: Me });
 function Me() {
   const profile = useQuery(api.profiles.viewer, {}) as Profile | null | undefined;
   const posts = useQuery(api.posts.mine, {}) as
-    | { _id: string; body: string; town: string; chipLabel: string; messageCount?: number; removed: boolean; anonymous: boolean }[]
+    | { _id: string; body: string; photoUrl?: string | null; town: string; chipLabel: string; messageCount?: number; removed: boolean; anonymous: boolean }[]
     | undefined;
   const setEmailNotifications = useMutation(api.profiles.setEmailNotifications);
   const setSearchVisibility = useMutation(api.profiles.setSearchVisibility);
@@ -150,7 +150,8 @@ function Me() {
               {posts?.length ? (
                 posts.map((post) => (
                   <div key={post._id} className="rounded-xl bg-white/[.035] p-3">
-                    <p className="text-sm text-white/80">{post.body}</p>
+                    {post.photoUrl && <img src={post.photoUrl} alt="Your board photo" loading="lazy" className="mb-2 max-h-40 rounded-lg object-contain" />}
+                    {(post.body || !post.photoUrl) && <p className="text-sm text-white/80">{post.body || "Photo post"}</p>}
                     <div className="mt-2 flex items-center justify-between gap-3 text-xs text-white/40">
                       <span>
                         {post.town} · {post.chipLabel}

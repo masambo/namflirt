@@ -76,7 +76,9 @@ export default defineSchema({
     authorProfileId: v.id("profiles"),
     town: v.string(),
     body: v.string(),
+    photoId: v.optional(v.id("_storage")),
     chip: v.union(
+      v.literal("general"),
       v.literal("tonight"),
       v.literal("weekend"),
       v.literal("serious"),

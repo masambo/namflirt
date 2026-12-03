@@ -1,7 +1,8 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useMutation, useQuery } from "convex/react";
-import { BadgeCheck, ChevronDown, SquarePen, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useAction, useMutation, useQuery } from "convex/react";
+import { BadgeCheck, ChevronDown, ImagePlus, SquarePen, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { prepareBoardPhoto } from "@/lib/boardPhoto";
 import { toast } from "sonner";
 import { FirstMessageDialog } from "@/components/FirstMessageDialog";
 import { AnonymousSwitch } from "@/components/AnonymousSwitch";
@@ -30,6 +31,8 @@ interface BoardAuthor {
 }
 
 interface BoardPost {
+  photoUrl?: string | null;
+  chip: string;
   _id: string;
   town: string;
   body: string;
@@ -56,7 +59,18 @@ function Board() {
   const [town, setTown] = useState("");
   const [ready, setReady] = useState(false);
   const [body, setBody] = useState("");
-  const [chip, setChip] = useState<PostChip>("tonight");
+  const [chip, setChip] = useState<PostChip>();
+  const [photo, setPhoto] = useState<Blob | null>(null);
+  const [preview, setPreview] = useState("");
+  const [preparing, setPreparing] = useState(false);
+  const photoInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const url = photo ? URL.createObjectURL(photo) : "";
+    setPreview(url);
+    return () => {
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [photo]);
   const [audience, setAudience] = useState<PostAudience>("everyone");
   const [anonymous, setAnonymous] = useState(false);
   const [posting, setPosting] = useState(false);
@@ -69,6 +83,7 @@ function Board() {
   const feed = useQuery(api.posts.feed, ready ? { town: town || undefined } : "skip") as
     { posts: BoardPost[]; postingToday: number; homeTown: string } | undefined;
   const createPost = useMutation(api.posts.create);
+  const createWithPhoto = useAction(api.posts.createWithPhoto);
   const removePost = useMutation(api.posts.remove);
   const reply = useMutation(api.posts.reply);
   const blockPost = useMutation(api.posts.block);
@@ -89,19 +104,26 @@ function Board() {
   async function publish() {
     setPosting(true);
     try {
-      const result = (await createPost({
+      const fields = {
         town: town || viewer?.town || "",
         body,
         chip,
         audience,
         anonymous,
-      })) as ActionResult;
+      };
+      const result = (
+        photo
+          ? await createWithPhoto({ ...fields, photo: await photo.arrayBuffer() })
+          : await createPost(fields)
+      ) as ActionResult;
       const error = actionError(result);
       if (error) {
         toast.error(error.title, { description: error.description });
         return;
       }
       setBody("");
+      setPhoto(null);
+      setChip(undefined);
       setComposing(false);
       toast.success(anonymous ? "Posted anonymously." : "Posted to the board.");
     } catch {
@@ -206,60 +228,122 @@ function Board() {
           <span className="min-w-0 flex-1">Post to {town || viewer?.town || place}</span>
           <ChevronDown className={`size-4 text-white/55 ${composing ? "rotate-180" : ""}`} />
         </button>
-        <div id="board-composer" hidden={!composing} className="border-t border-white/8 px-4 pb-4">
+        <fieldset
+          disabled={posting}
+          id="board-composer"
+          hidden={!composing}
+          className="min-w-0 border-t border-white/8 px-4 pb-4"
+        >
           <textarea
             value={body}
             onChange={(event) => setBody(event.target.value)}
             maxLength={280}
             rows={3}
             aria-label="Post text"
-            placeholder="What are you looking for?"
+            placeholder={photo ? "Add a caption (optional)" : "Write a post in your own words…"}
             className="field-input mt-4 min-h-24 w-full resize-none rounded-xl px-4 py-3"
           />
-          <div className="mt-3 flex flex-wrap gap-2">
-            {POST_CHIPS.map((item) => (
+          {preview && (
+            <img
+              src={preview}
+              alt="Selected board photo"
+              className="mt-3 max-h-64 w-full rounded-xl bg-black/20 object-contain"
+            />
+          )}
+          <div className="mt-2 flex items-center gap-3">
+            <input
+              ref={photoInput}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              hidden
+              onChange={async (event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (!file) return;
+                setPreparing(true);
+                try {
+                  setPhoto(await prepareBoardPhoto(file));
+                } catch (error) {
+                  toast.error(error instanceof Error ? error.message : "Choose another photo.");
+                } finally {
+                  setPreparing(false);
+                }
+              }}
+            />
+            <button
+              type="button"
+              disabled={preparing}
+              onClick={() => photoInput.current?.click()}
+              className="button-ghost"
+            >
+              <ImagePlus className="size-4" />{" "}
+              {preparing ? "Preparing photo…" : photo ? "Change photo" : "Add photo"}
+            </button>
+            {photo && (
               <button
-                key={item.value}
                 type="button"
-                onClick={() => setChip(item.value)}
-                aria-pressed={chip === item.value}
-                className={`tap rounded-full px-3 py-1.5 text-xs font-semibold ${
-                  chip === item.value ? "bg-primary text-white" : "bg-white/8 text-white/70"
-                }`}
+                disabled={preparing}
+                onClick={() => setPhoto(null)}
+                className="text-sm text-white/70"
               >
-                {item.label}
+                Remove photo
               </button>
-            ))}
+            )}
           </div>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {POST_AUDIENCES.map((item) => (
-              <button
-                key={item.value}
-                type="button"
-                onClick={() => setAudience(item.value)}
-                aria-pressed={audience === item.value}
-                className={`tap rounded-full border px-3 py-1.5 text-xs font-semibold ${
-                  audience === item.value
-                    ? "border-primary text-white"
-                    : "border-white/10 text-white/50"
-                }`}
-              >
-                For {item.label.toLowerCase()}
-              </button>
-            ))}
-          </div>
+          {anonymous && photo && (
+            <p className="mt-2 text-sm text-white/70">
+              Your name is hidden. People may still recognize you in this photo.
+            </p>
+          )}
+          <details className="mt-3 border-y border-white/10 py-2">
+            <summary className="cursor-pointer py-1 text-sm text-white/70">
+              Tag and audience (optional)
+            </summary>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {POST_CHIPS.map((item) => (
+                <button
+                  key={item.value}
+                  type="button"
+                  onClick={() => setChip(chip === item.value ? undefined : item.value)}
+                  aria-pressed={chip === item.value}
+                  className={`tap rounded-full px-3 py-1.5 text-xs font-semibold ${
+                    chip === item.value ? "bg-primary text-white" : "bg-white/8 text-white/70"
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {POST_AUDIENCES.map((item) => (
+                <button
+                  key={item.value}
+                  type="button"
+                  onClick={() => setAudience(item.value)}
+                  aria-pressed={audience === item.value}
+                  className={`tap rounded-full border px-3 py-1.5 text-xs font-semibold ${
+                    audience === item.value
+                      ? "border-primary text-white"
+                      : "border-white/10 text-white/50"
+                  }`}
+                >
+                  For {item.label.toLowerCase()}
+                </button>
+              ))}
+            </div>
+          </details>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
             <AnonymousSwitch checked={anonymous} onChange={setAnonymous} disabled={posting} />
             <button
               type="button"
-              disabled={posting || !body.trim()}
+              disabled={posting || preparing || (!body.trim() && !photo)}
               onClick={() => void publish()}
               className="tap inline-flex h-11 shrink-0 items-center rounded-full bg-primary px-5 text-sm font-semibold text-white disabled:opacity-40"
             >
               {posting ? "Posting…" : anonymous ? "Post anonymously" : "Post"}
             </button>
           </div>
-        </div>
+        </fieldset>
       </section>
 
       <div className="stagger-in mt-4 space-y-3">
@@ -301,9 +385,11 @@ function Board() {
                   <p className="truncate font-semibold">{post.label}</p>
                 )}
                 <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-white/40">
-                  <span className="rounded-full bg-primary/10 px-2 py-0.5 font-semibold text-primary">
-                    {post.chipLabel}
-                  </span>
+                  {post.chip !== "general" && (
+                    <span className="rounded-full bg-primary/10 px-2 py-0.5 font-semibold text-primary">
+                      {post.chipLabel}
+                    </span>
+                  )}
                   <span>
                     {postedAgo(post.createdAt)} · {post.town}
                     {post.audienceLabel === "Everyone"
@@ -326,9 +412,19 @@ function Board() {
                 />
               )}
             </div>
-            <p className="mt-4 text-[15px] leading-relaxed text-white/85 [overflow-wrap:anywhere]">
-              {post.body}
-            </p>
+            {post.body && (
+              <p className="mt-4 whitespace-pre-line text-[15px] leading-relaxed text-white/85 [overflow-wrap:anywhere]">
+                {post.body}
+              </p>
+            )}
+            {post.photoUrl && (
+              <img
+                src={post.photoUrl}
+                alt="Photo attached to this post"
+                loading="lazy"
+                className="mt-3 max-h-[32rem] w-full rounded-xl bg-black/20 object-contain"
+              />
+            )}
             {post.isMine ? (
               <div className="mt-4 flex items-center justify-between gap-3">
                 <p className="text-xs text-white/40">
