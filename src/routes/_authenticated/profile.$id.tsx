@@ -149,97 +149,108 @@ function ProfileView() {
 
   return (
     <>
-      <main className="page-enter app-page page-width max-w-6xl pt-4 md:pt-8">
+      <main className="page-enter app-page page-width max-w-3xl pb-28 pt-4 md:pt-8">
         <Link to="/people" className="button-ghost">
           <ArrowLeft className="h-4 w-4" /> People
         </Link>
-        <div className="mt-4 grid gap-5 lg:grid-cols-[1.05fr_.95fr]">
-          <section className="relative min-h-[52dvh] overflow-hidden rounded-3xl border border-white/10 bg-[#1b1b18] sm:min-h-[650px] sm:rounded-[2.5rem] lg:sticky lg:top-5 lg:h-[calc(100vh-3rem)] lg:min-h-[700px]">
-            <ProfilePhotoGallery photos={target.photos} name={target.displayName} />
-            <div className="absolute inset-x-0 bottom-0 p-6 sm:p-8">
-              <div className="flex items-center gap-2">
-                <h1 className="min-w-0 break-words text-[clamp(1.85rem,7vw,2.5rem)] font-semibold leading-none tracking-[-.055em] sm:text-5xl">
-                  {target.displayName}, {calcAge(target.dateOfBirth)}
+        <article className="mt-4 overflow-hidden rounded-[1.6rem] border border-white/10 bg-[#1a1a17]">
+          <div className="grid md:grid-cols-[17rem_minmax(0,1fr)]">
+            <div className="relative h-80 md:h-auto md:min-h-[22rem]">
+              <ProfilePhotoGallery photos={target.photos} name={target.displayName} />
+            </div>
+            <div className="flex min-w-0 flex-col justify-center p-5 sm:p-7">
+              <div className="flex min-w-0 items-center gap-2">
+                <h1 className="min-w-0 truncate text-3xl font-semibold tracking-[-.045em] sm:text-4xl">
+                  {target.displayName}
+                  {calcAge(target.dateOfBirth) ? `, ${calcAge(target.dateOfBirth)}` : ""}
                 </h1>
                 {target.verified ? (
-                  <BadgeCheck className="h-7 w-7 fill-primary text-black" />
+                  <BadgeCheck className="h-6 w-6 shrink-0 fill-primary text-black" />
                 ) : null}
               </div>
-              <p className="mt-3 flex items-center gap-1.5 text-sm text-white/60">
-                <MapPin className="h-4 w-4" /> {formatLocation(target)}
+              <p className="mt-2 flex items-center gap-1.5 text-sm text-white/55">
+                <MapPin className="h-4 w-4 shrink-0 text-primary" /> {formatLocation(target)}
               </p>
               {livePost ? (
-                <p className="mt-2 text-sm text-white/70">
-                  Posted in {livePost.town} · {livePost.chipLabel}
+                <p className="mt-3">
+                  <span className="rounded-full bg-primary px-2.5 py-1 text-xs font-semibold text-white">
+                    {livePost.chipLabel}
+                  </span>
+                  <span className="ml-2 text-sm text-white/45">Posted in {livePost.town}</span>
                 </p>
-              ) : null}
-              <div className="mt-5 flex gap-3">
+              ) : (
+                <p className="mt-3 text-sm text-white/35">No post on the board today.</p>
+              )}
+              <div className="mt-6 grid grid-cols-2 gap-2">
                 <button
                   onClick={() => openMessage(false)}
-                  className="button-primary tap min-w-0 flex-1 justify-center px-4"
+                  className="tap inline-flex h-11 min-w-0 items-center justify-center gap-2 rounded-full bg-primary px-3 text-sm font-semibold text-white"
                 >
                   <MessageCircle className="h-4 w-4" /> Message
                 </button>
                 <button
                   onClick={() => openMessage(true)}
-                  className="tap inline-flex h-12 shrink-0 items-center rounded-full border border-white/20 bg-black/30 px-4 text-sm font-semibold text-white backdrop-blur"
+                  className="tap inline-flex h-11 min-w-0 items-center justify-center rounded-full border border-white/15 px-3 text-sm font-semibold text-white/80"
                 >
                   Anonymous
                 </button>
               </div>
             </div>
-          </section>
-          <section className="space-y-4 pb-20">
-            <ProfileSection label="About">
-              <p className="text-xl leading-relaxed tracking-[-.02em] text-white/80">
-                {target.bio || "Still writing their story."}
-              </p>
-            </ProfileSection>
-            <ProfileSection label="The details">
-              <div className="grid grid-cols-2 gap-2">
-                <Detail label="Looking for" value={target.relationshipGoal} />
-                <Detail label="Culture" value={target.tribe} />
-                <Detail label="Languages" value={target.languages.join(", ")} />
-                <Detail label="Work" value={target.occupation} />
-                <Detail label="Education" value={target.education} />
-                <Detail label="Faith" value={target.religion} />
+          </div>
+        </article>
+        <section className="mt-4 space-y-4">
+          <ProfileSection label="About">
+            <p className="text-lg leading-relaxed text-white/80">
+              {target.bio || "Still writing their story."}
+            </p>
+          </ProfileSection>
+          <ProfileSection label="Details">
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Detail label="Looking for" value={target.relationshipGoal} />
+              <Detail label="Culture" value={target.tribe} />
+              <Detail label="Languages" value={target.languages.join(", ")} />
+              <Detail label="Work" value={target.occupation} />
+              <Detail label="Education" value={target.education} />
+              <Detail label="Faith" value={target.religion} />
+            </div>
+          </ProfileSection>
+          {target.hobbies.length ? (
+            <ProfileSection label="Into">
+              <div className="flex flex-wrap gap-2">
+                {target.hobbies.map((hobby) => (
+                  <span
+                    className="rounded-full bg-white/8 px-3 py-1.5 text-xs font-semibold text-white/75"
+                    key={hobby}
+                  >
+                    {hobby}
+                  </span>
+                ))}
               </div>
             </ProfileSection>
-            {target.hobbies.length ? (
-              <ProfileSection label="Into">
-                <div className="flex flex-wrap gap-2">
-                  {target.hobbies.map((hobby) => (
-                    <span className="profile-chip" key={hobby}>
-                      {hobby}
-                    </span>
-                  ))}
-                </div>
-              </ProfileSection>
-            ) : null}
-            <div className="flex gap-4">
-              <button
-                onClick={() => setReportOpen(true)}
-                className="inline-flex items-center gap-2 px-2 py-2 text-xs font-semibold text-white/30 transition hover:text-red-300"
-              >
-                <Flag className="h-3.5 w-3.5" /> Report
-              </button>
-              <button
-                onClick={async () => {
-                  const result = (await blockProfile({ profileId: id })) as ActionResult;
-                  const error = actionError(result);
-                  if (error) toast.error(error.title, { description: error.description });
-                  else {
-                    toast.success("Blocked. Their posts and messages are hidden.");
-                    await navigate({ to: "/people" });
-                  }
-                }}
-                className="inline-flex items-center gap-2 px-2 py-2 text-xs font-semibold text-white/30 transition hover:text-white"
-              >
-                Block
-              </button>
-            </div>
-          </section>
-        </div>
+          ) : null}
+          <div className="flex gap-4 px-1">
+            <button
+              onClick={() => setReportOpen(true)}
+              className="inline-flex items-center gap-2 py-2 text-xs font-semibold text-white/35 transition hover:text-red-300"
+            >
+              <Flag className="h-3.5 w-3.5" /> Report
+            </button>
+            <button
+              onClick={async () => {
+                const result = (await blockProfile({ profileId: id })) as ActionResult;
+                const error = actionError(result);
+                if (error) toast.error(error.title, { description: error.description });
+                else {
+                  toast.success("Blocked. Their posts and messages are hidden.");
+                  await navigate({ to: "/people" });
+                }
+              }}
+              className="inline-flex items-center gap-2 py-2 text-xs font-semibold text-white/35 transition hover:text-white"
+            >
+              Block
+            </button>
+          </div>
+        </section>
       </main>
       <FirstMessageDialog
         open={messageOpen}
@@ -354,7 +365,7 @@ function ProfilePhotoGallery({ photos, name }: { photos: string[]; name: string 
                 </span>
               </div>
             )}
-            <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-black/20" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/10" />
           </div>
         ))}
       </div>
@@ -445,16 +456,16 @@ function ProfileLoadFeedback({ issue }: { issue: ProfileLoadIssue }) {
 
 function ProfileSection({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-[2rem] border border-white/8 bg-[#191917] p-6 sm:p-8">
+    <div className="rounded-[1.6rem] border border-white/10 bg-[#1a1a17] p-5 sm:p-6">
       <p className="eyebrow">{label}</p>
-      <div className="mt-5">{children}</div>
+      <div className="mt-4">{children}</div>
     </div>
   );
 }
 
 function Detail({ label, value }: { label: string; value?: string }) {
   return value ? (
-    <div className="rounded-2xl bg-white/[.035] p-4">
+    <div className="rounded-2xl border border-white/8 bg-black/20 p-4">
       <p className="text-[10px] font-semibold uppercase tracking-[.14em] text-white/25">{label}</p>
       <p className="mt-1.5 text-sm font-semibold capitalize text-white/75">{value}</p>
     </div>

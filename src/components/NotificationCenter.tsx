@@ -1,7 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
-import { Bell, CheckCheck, Heart, MessageCircle, Sparkles } from "lucide-react";
+import { Bell, CheckCheck } from "lucide-react";
 import { useState } from "react";
+import { MemberAvatar } from "@/components/MemberPhoto";
 import { api } from "@/lib/api";
 import type { Profile } from "@/lib/types";
 import {
@@ -60,19 +61,19 @@ export function NotificationCenter({ variant }: { variant: "desktop" | "mobile" 
               </span>
             ) : null}
           </span>
-          <span>{desktop ? "Notifications" : "Alerts"}</span>
+          <span>Alerts</span>
         </button>
       </SheetTrigger>
       <SheetContent
         side="right"
-        className="w-[min(92vw,420px)] border-white/10 bg-[#151513] p-0 sm:max-w-[420px]"
+        className="w-[min(92vw,440px)] border-white/10 bg-[#11110f] p-0 sm:max-w-[440px]"
       >
         <SheetHeader className="border-b border-white/8 px-5 pb-5 pt-6 text-left">
           <div className="flex items-start justify-between gap-4 pr-8">
             <div>
-              <SheetTitle className="text-2xl tracking-[-.04em]">Notifications</SheetTitle>
+              <SheetTitle className="text-2xl tracking-[-.04em]">Alerts</SheetTitle>
               <SheetDescription className="mt-1 text-xs text-white/38">
-                New messages and requests.
+                Messages and requests, including anonymous ones.
               </SheetDescription>
             </div>
             {unread ? (
@@ -131,36 +132,35 @@ function NotificationRow({
   const content = notificationContent(notification.type, actorName, notification.messagePreview);
   const row = (
     <div
-      className={`group flex gap-3 rounded-lg border px-3 py-3.5 text-left transition hover:bg-white/[.045] ${
+      className={`flex items-start gap-3 rounded-[1.2rem] border px-3 py-3 text-left ${
         notification.read
-          ? "border-transparent bg-transparent"
-          : "border-primary/18 bg-primary/[.055]"
+          ? "border-white/8 bg-[#1a1a17]"
+          : "border-primary/30 bg-primary/10"
       }`}
     >
-      <span className="relative mt-1 h-11 w-11 shrink-0">
-        <span className="block h-11 w-11 overflow-hidden rounded-full bg-white/5 ring-1 ring-white/10">
-          {!notification.anonymous && notification.actor?.photos[0] ? (
-            <img src={notification.actor.photos[0]} alt="" className="h-full w-full object-cover" />
-          ) : (
-            <span className="grid h-full place-items-center text-sm font-black text-primary">
-              {actorName.charAt(0).toUpperCase()}
-            </span>
-          )}
+      {notification.anonymous || !notification.actor ? (
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-white/8 text-sm font-black text-white/70">
+          ?
         </span>
-        <span className="absolute -right-1.5 -top-1.5 grid h-6 w-6 place-items-center rounded-full border-[3px] border-[#151513] bg-primary text-white shadow-[0_5px_14px_rgba(255,79,135,.35)]">
-          {content.icon}
-        </span>
-      </span>
+      ) : (
+        <MemberAvatar
+          src={notification.actor.photos[0]}
+          name={actorName}
+          className="h-12 w-12 shrink-0 rounded-full"
+        />
+      )}
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-bold text-white/88">{content.title}</span>
-        <span className="mt-1 line-clamp-2 block text-xs leading-relaxed text-white/38">
+        <span className="flex items-center justify-between gap-2">
+          <span className="truncate text-sm font-semibold">{content.title}</span>
+          <span className="shrink-0 text-[10px] font-semibold text-white/30">
+            {timeAgo(notification.createdAt)}
+          </span>
+        </span>
+        <span className="mt-1 line-clamp-2 block text-xs leading-relaxed text-white/45">
           {content.description}
         </span>
-        <span className="mt-2 block text-[10px] font-semibold text-white/24">
-          {timeAgo(notification.createdAt)}
-        </span>
       </span>
-      {!notification.read ? <span className="mt-2 h-1.5 w-1.5 rounded-full bg-primary" /> : null}
+      {!notification.read ? <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-primary" /> : null}
     </div>
   );
 
@@ -194,24 +194,21 @@ function NotificationRow({
 }
 
 function notificationContent(type: NotificationItem["type"], name: string, preview?: string) {
-  if (type === "match") {
-    return {
-      title: `You matched with ${name}`,
-      description: "The feeling is mutual. Start a conversation when you're ready.",
-      icon: <Sparkles className="h-3 w-3" />,
-    };
-  }
   if (type === "message") {
     return {
-      title: `${name} sent a message`,
-      description: preview || "Open the conversation to reply.",
-      icon: <MessageCircle className="h-3 w-3" />,
+      title: name,
+      description: preview || "Sent you a message.",
+    };
+  }
+  if (type === "match") {
+    return {
+      title: name,
+      description: "You can message them from their profile.",
     };
   }
   return {
-    title: `${name} liked you`,
-    description: "Take a look and see whether the feeling is mutual.",
-    icon: <Heart className="h-3 w-3 fill-current" />,
+    title: name,
+    description: "Wanted to connect. Open their profile to say hello.",
   };
 }
 

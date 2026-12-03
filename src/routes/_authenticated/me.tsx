@@ -45,7 +45,7 @@ function Me() {
   const plan = resolvePlan(profile.plan);
 
   return (
-    <main className="page-enter app-page page-width max-w-6xl">
+    <main className="page-enter app-page page-width max-w-3xl pb-28">
       <div className="pt-4">
         <InstallApp />
       </div>
@@ -53,28 +53,38 @@ function Me() {
         <div className="lg:hidden">
           <Brand to="/board" />
         </div>
-        <Link to="/edit-profile" className="button-ghost">
+        <Link to="/edit-profile" className="button-ghost ml-auto">
           <Edit3 className="h-4 w-4" /> Edit profile
         </Link>
       </header>
-      <div className="grid gap-5 lg:grid-cols-[.9fr_1.1fr]">
-        <section className="relative min-h-[55dvh] overflow-hidden rounded-3xl border border-white/10 bg-[#1b1b18] sm:min-h-[620px] sm:rounded-[2.5rem]">
-          <PhotoCover src={profile.photos[0]} name={profile.displayName} alt={profile.displayName} />
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/15 to-black/25" />
-          <div className="absolute inset-x-0 bottom-0 p-5 sm:p-7">
-            <div className="flex items-center gap-2">
-              <h1 className="min-w-0 break-words text-[clamp(2rem,9vw,2.75rem)] font-semibold tracking-[-.065em] sm:text-5xl">
-                {profile.displayName}, {calcAge(profile.dateOfBirth)}
-              </h1>
-              {profile.verified ? <BadgeCheck className="h-6 w-6 fill-primary text-black" /> : null}
+      <div className="space-y-4">
+        <section className="overflow-hidden rounded-[1.6rem] border border-white/10 bg-[#1a1a17]">
+          <div className="grid md:grid-cols-[17rem_minmax(0,1fr)]">
+            <div className="relative h-72 md:h-auto md:min-h-[16rem]">
+              <PhotoCover src={profile.photos[0]} name={profile.displayName} alt={profile.displayName} />
             </div>
-            <p className="mt-2 flex items-center gap-1.5 text-sm text-white/55">
-              <MapPin className="h-4 w-4" /> {formatLocation(profile)}
-            </p>
+            <div className="flex min-w-0 flex-col justify-center p-5 sm:p-7">
+              <p className="eyebrow">You</p>
+              <div className="mt-3 flex min-w-0 items-center gap-2">
+                <h1 className="min-w-0 truncate text-3xl font-semibold tracking-[-.045em]">
+                  {profile.displayName}
+                  {calcAge(profile.dateOfBirth) ? `, ${calcAge(profile.dateOfBirth)}` : ""}
+                </h1>
+                {profile.verified ? (
+                  <BadgeCheck className="h-6 w-6 shrink-0 fill-primary text-black" />
+                ) : null}
+              </div>
+              <p className="mt-2 flex items-center gap-1.5 text-sm text-white/55">
+                <MapPin className="h-4 w-4 shrink-0 text-primary" /> {formatLocation(profile)}
+              </p>
+              <p className="mt-3 text-sm leading-relaxed text-white/40">
+                This is how you appear when someone opens your profile from People or the board.
+              </p>
+            </div>
           </div>
         </section>
-        <section className="space-y-4 pb-20">
-          <div className="rounded-2xl border border-white/8 bg-[#191917] p-5 sm:rounded-[2rem] sm:p-7">
+        <section className="space-y-4">
+          <div className="rounded-[1.6rem] border border-white/10 bg-[#1a1a17] p-5 sm:p-6">
             <div className="flex items-center justify-between gap-3">
               <p className="eyebrow">Your profile</p>
               <Link
@@ -84,12 +94,11 @@ function Me() {
                 <Crown className="h-3.5 w-3.5 text-primary" /> {plan.name}
               </Link>
             </div>
-            <h2 className="mt-4 break-words text-[clamp(1.75rem,8vw,2.25rem)] font-semibold tracking-[-.055em] sm:text-4xl">
-              Looking good, {profile.displayName.split(" ")[0]}.
+            <h2 className="mt-4 text-2xl font-semibold tracking-[-.04em]">
+              {profile.displayName.split(" ")[0]}, your account
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-white/40">
-              Keep your profile current. Small details give the right person a much better way to
-              say hello.
+              Keep your details current so the right person can say hello.
             </p>
             {plan.id === "premium" ? (
               <div className="mt-5 rounded-2xl border border-primary/30 bg-primary/10 p-4">
@@ -114,19 +123,19 @@ function Me() {
               <Stat value={profile.hobbies.length} label="Interests" />
             </div>
           </div>
-          <div className="rounded-2xl border border-white/8 bg-[#191917] p-5 sm:rounded-[2rem] sm:p-7">
+          <div className="rounded-[1.6rem] border border-white/10 bg-[#1a1a17] p-5 sm:p-6">
             <p className="eyebrow">About you</p>
             <p className="mt-4 text-xl leading-relaxed text-white/75">{profile.bio}</p>
             <div className="mt-6 flex flex-wrap gap-2">
               {profile.hobbies.map((hobby) => (
-                <span key={hobby} className="profile-chip">
+                <span key={hobby} className="rounded-full bg-white/8 px-3 py-1.5 text-xs font-semibold text-white/75">
                   {hobby}
                 </span>
               ))}
             </div>
           </div>
           <VerificationCard />
-          <div className="flex items-center justify-between gap-4 rounded-2xl border border-white/8 bg-[#191917] p-5">
+          <div className="flex items-center justify-between gap-4 rounded-[1.6rem] border border-white/10 bg-[#1a1a17] p-5">
             <div>
               <p className="text-sm font-semibold text-white">Email activity alerts</p>
               <p className="mt-1 text-xs leading-relaxed text-white/45">
@@ -139,7 +148,7 @@ function Me() {
               onCheckedChange={(enabled) => void setEmailNotifications({ enabled })}
             />
           </div>
-          <div className="flex items-center justify-between gap-4 rounded-2xl border border-white/8 bg-[#191917] p-5">
+          <div className="flex items-center justify-between gap-4 rounded-[1.6rem] border border-white/10 bg-[#1a1a17] p-5">
             <div>
               <p className="text-sm font-semibold text-white">Visible in search</p>
               <p className="mt-1 text-xs leading-relaxed text-white/45">
@@ -152,7 +161,7 @@ function Me() {
               onCheckedChange={(visible) => void setSearchVisibility({ visible })}
             />
           </div>
-          <div className="rounded-2xl border border-white/8 bg-[#191917] p-5">
+          <div className="rounded-[1.6rem] border border-white/10 bg-[#1a1a17] p-5">
             <p className="text-sm font-semibold text-white">My posts</p>
             <div className="mt-4 space-y-3">
               {posts?.length ? (
