@@ -53,7 +53,7 @@ async function findablePeople(ctx: Ctx, viewer: Doc<"profiles">) {
     .collect();
   return profiles.filter((profile) => {
     if (profile._id === viewer._id || !isProfileActive(profile)) return false;
-    if (profile.searchVisible === false || blocked.has(String(profile._id))) return false;
+    if (profile.isDemo || profile.searchVisible === false || blocked.has(String(profile._id))) return false;
     if (isConfiguredAdmin(profile.userId, profile.email)) return false;
     const age = ageFromDateOfBirth(profile.dateOfBirth);
     return age !== null && age >= 18;

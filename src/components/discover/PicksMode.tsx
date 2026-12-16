@@ -45,10 +45,10 @@ export function PicksMode({ onExplore }: { onExplore: (mode: "circles" | "vibes"
           {data ? `New picks in ${untilLabel(data.endsAt, now)}` : "Today's picks"}
         </p>
         <h2 id="picks-title" className="mt-1 text-[1.75rem] font-semibold tracking-[-.04em]">
-          Three for today
+          Today’s picks
         </h2>
         <p className="mt-1 text-sm text-white/60">
-          Chosen for you, not shuffled from a pile. Say hello before midnight.
+          See what you share, then start a conversation.
         </p>
       </div>
 

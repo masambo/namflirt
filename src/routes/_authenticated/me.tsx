@@ -5,7 +5,7 @@ import { CalendarCheck, Crown, Edit3, LogOut, Settings, ShieldCheck, Trash2 } fr
 import { api } from "@/lib/api";
 import { resolvePlan } from "@/lib/plans";
 import type { Profile } from "@/lib/types";
-import { CollectionSwitch, ProfileCollection } from "@/components/ProfileCollection";
+import { ProfileCollection } from "@/components/ProfileCollection";
 import { useState } from "react";
 import { VerificationCard } from "@/components/VerificationCard";
 import { InstallApp } from "@/components/InstallApp";
@@ -33,7 +33,6 @@ function Me() {
   const adminAccess = useQuery(api.admin.access, {}) as { isAdmin: boolean } | undefined;
   const { signOut } = useClerk();
   const navigate = useNavigate();
-  const [showAbout, setShowAbout] = useState(false);
   const livePost = useQuery(api.posts.forProfile, profile ? { profileId: profile._id } : "skip") as
     { town: string; chipLabel: string } | null | undefined;
   if (!profile)
@@ -49,14 +48,19 @@ function Me() {
       <div className="member-profile mx-auto grid min-w-0 max-w-6xl grid-rows-[auto_minmax(0,1fr)_auto] px-3 md:px-6">
         <header className="flex items-center justify-between gap-2 py-1 md:min-h-14 md:py-2">
           <span className="text-sm font-semibold text-white/75">Your profile</span>
-          <CollectionSwitch showAbout={showAbout} setShowAbout={setShowAbout} />
-        </header>
-        <ProfileCollection profile={profile} showAbout={showAbout} livePost={livePost} />
-        <div className="flex items-center justify-between gap-2 py-2.5 md:py-4">
-          <a href="#account" className="button-ghost">
+          <a
+            href="#account"
+            className="inline-flex items-center gap-1.5 min-h-11 text-sm text-white/75 md:hidden"
+          >
             <Settings className="size-4" /> Account
           </a>
-          <Link to="/edit-profile" className="button-primary">
+        </header>
+        <ProfileCollection profile={profile} livePost={livePost} />
+        <div className="profile-actions flex items-center justify-between gap-2 py-2.5 md:py-4">
+          <a href="#account" className="button-ghost hidden md:inline-flex">
+            <Settings className="size-4" /> Account
+          </a>
+          <Link to="/edit-profile" className="button-primary flex-1 justify-center md:flex-none">
             <Edit3 className="size-4" /> Edit profile
           </Link>
         </div>

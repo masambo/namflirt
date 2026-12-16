@@ -73,14 +73,14 @@ export function VibesMode() {
                 disabled={saving || data === undefined}
                 aria-pressed={mine}
                 onClick={() => void choose(mine ? null : item.value)}
-                className="tap flex min-h-[4.25rem] items-center gap-3 rounded-2xl border border-white/10 bg-white/[.03] px-3 text-left transition hover:border-white/25 aria-pressed:border-primary aria-pressed:bg-primary/[.14] aria-pressed:shadow-[0_0_0_1px_rgba(255,79,135,.4)]"
+                className="tap flex min-h-[4.25rem] flex-col items-center justify-center gap-1.5 rounded-2xl border border-white/10 bg-white/[.03] px-2 py-3 text-center min-[480px]:flex-row min-[480px]:justify-start min-[480px]:gap-3 min-[480px]:px-3 min-[480px]:text-left transition hover:border-white/25 aria-pressed:border-primary aria-pressed:bg-primary/[.14] aria-pressed:shadow-[0_0_0_1px_rgba(255,79,135,.4)]"
               >
                 <span className="text-2xl" aria-hidden="true">
                   {item.emoji}
                 </span>
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold leading-tight">{item.label}</span>
-                  <span className="mt-0.5 block text-xs text-white/50">
+                  <span className="mt-0.5 block text-xs text-white/65 [overflow-wrap:anywhere]">
                     {data ? `${data.counts[item.value] ?? 0} in ${place}` : "\u00a0"}
                   </span>
                 </span>

@@ -2,14 +2,20 @@
 
 NamFlirt is a mobile-first dating experience for Namibia, built with React, TanStack Router, Vite, Tailwind CSS and Convex.
 
-## Board, people, and chats
+## Board, Discover and chats
 
-The app opens on the **Board**: short town posts, newest first, gone after 24 hours. Anyone can
+The **Board** opens first and shows town posts from the past 24 hours, newest first. Anyone can
 message the author directly, including anonymously. A first message lands in **Requests**. There
 are no likes and no matches.
 
-**People** searches profiles by name, town, age, gender, language, and a live post. Members can
-hide from search and still post or chat. Anonymous posts never appear in search.
+**Discover** opens on a choice of daily picks, vibes, the question of the day and interest
+circles. Search requires a term or a filter. Members can hide from search and still post or chat.
+Anonymous posts never appear in search.
+
+**Board → Try demo** runs an in-memory preview. Sample posts rotate every 12 seconds unless
+paused, filtered or in a conversation. Reduced motion starts the preview paused. Posts, photos
+and scripted replies stay on the device and disappear on exit. Saving a real profile no longer
+creates sample accounts. Existing demo records are excluded from search and recommendations.
 
 After updating this checkout, run `npm run convex:dev` against your development deployment to sync
 the posts, blocks, and conversation fields. The frontend alone cannot update the backend.

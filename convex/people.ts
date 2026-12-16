@@ -1,3 +1,4 @@
+import { hasPeopleFilters } from "../shared/discover";
 import { query } from "./_generated/server";
 import { v } from "convex/values";
 import { ageFromDateOfBirth, canonicalTown, chipLabel } from "../shared/board";
@@ -27,6 +28,7 @@ export const search = query({
     sharedInterestsOnly: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
+    if (!hasPeopleFilters(args)) return [];
     const viewer = await requireViewer(ctx).catch(() => null);
     if (!viewer) return [];
     const blocked = await blockedIds(ctx, viewer._id);
@@ -52,7 +54,7 @@ export const search = query({
     return profiles
       .filter((profile) => {
         if (profile._id === viewer._id || !isProfileActive(profile)) return false;
-        if (profile.searchVisible === false) return false;
+        if (profile.isDemo || profile.searchVisible === false) return false;
         if (blocked.has(String(profile._id))) return false;
         if (isConfiguredAdmin(profile.userId, profile.email)) return false;
         if (args.gender && profile.gender !== args.gender) return false;

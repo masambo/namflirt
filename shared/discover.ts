@@ -79,7 +79,68 @@ export const CIRCLES = [
     label: "Single Parents",
     blurb: "Dating that fits around the kids.",
   },
+  {
+    id: "books",
+    emoji: "📚",
+    label: "Book Club",
+    blurb: "Reading lists, recommendations and coffee dates.",
+  },
+  {
+    id: "gaming",
+    emoji: "🎮",
+    label: "Gaming",
+    blurb: "Co-op partners, tournaments and game nights.",
+  },
+  {
+    id: "creatives",
+    emoji: "🎨",
+    label: "Creatives",
+    blurb: "Art, photography, fashion and design.",
+  },
 ] as const;
+
+const interestsByCircle: Partial<Record<CircleId, string[]>> = {
+  students: ["Student"],
+  football: ["Football"],
+  faith: ["Church"],
+  gym: ["Gym"],
+  outdoors: ["Hiking", "Traveling"],
+  music: ["Music", "Dancing"],
+  foodies: ["Cooking"],
+  business: ["Business", "Business owner", "Self-employed"],
+  books: ["Reading"],
+  gaming: ["Gaming"],
+  creatives: ["Art", "Fashion"],
+};
+
+export function suggestedCircles(profile: { hobbies: string[]; occupation?: string }) {
+  const interests = new Set([...profile.hobbies, profile.occupation]);
+  return CIRCLES.filter(({ id }) =>
+    interestsByCircle[id]?.some((item) => interests.has(item)),
+  ).sort((a, b) => Number(b.id === "students") - Number(a.id === "students"));
+}
+
+export function hasPeopleFilters(args: {
+  query?: string;
+  gender?: string;
+  town?: string;
+  minAge?: number;
+  maxAge?: number;
+  language?: string;
+  chip?: string;
+  sharedInterestsOnly?: boolean;
+}) {
+  return Boolean(
+    args.query?.trim() ||
+    args.gender ||
+    args.town?.trim() ||
+    args.language ||
+    args.chip ||
+    args.sharedInterestsOnly ||
+    (args.minAge ?? 18) > 18 ||
+    (args.maxAge ?? 99) < 99,
+  );
+}
 
 export type CircleId = (typeof CIRCLES)[number]["id"];
 export const MAX_CIRCLES = 5;

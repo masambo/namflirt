@@ -1,9 +1,15 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  Link,
+  useNavigate,
+  useRouter,
+  useCanGoBack,
+} from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { ArrowLeft, MessageCircle } from "lucide-react";
 import { AnonymousSwitch } from "@/components/AnonymousSwitch";
-import { CollectionSwitch, ProfileCollection } from "@/components/ProfileCollection";
+import { ProfileCollection } from "@/components/ProfileCollection";
 import { MemberActionsMenu } from "@/components/MemberActionsMenu";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
@@ -43,7 +49,8 @@ function ProfileView() {
 
 function MemberProfile({ id }: { id: string }) {
   const navigate = useNavigate();
-  const [showAbout, setShowAbout] = useState(false);
+  const router = useRouter();
+  const canGoBack = useCanGoBack();
   const viewer = useQuery(api.profiles.viewer, {}) as Profile | null | undefined;
   const [target, setTarget] = useState<Profile | null>(null);
   const [loadIssue, setLoadIssue] = useState<ProfileLoadIssue | null>(null);
@@ -153,10 +160,17 @@ function MemberProfile({ id }: { id: string }) {
     <>
       <main className="member-profile mx-auto grid min-w-0 max-w-6xl grid-rows-[auto_minmax(0,1fr)_auto] px-3 md:px-6">
         <header className="flex items-center justify-between gap-2 py-1 md:py-2">
-          <Link to="/people" aria-label="Back to Discover" className="icon-button">
+          <button
+            type="button"
+            onClick={() => (canGoBack ? router.history.back() : void navigate({ to: "/people" }))}
+            aria-label="Go back"
+            className="icon-button"
+          >
             <ArrowLeft className="size-5" />
-          </Link>
-          <CollectionSwitch showAbout={showAbout} setShowAbout={setShowAbout} />
+          </button>
+          <p className="truncate text-sm font-semibold text-white/80">
+            {vibe ? `${vibe.emoji} ${vibe.label}` : "Profile"}
+          </p>
           {!self ? (
             <MemberActionsMenu
               label="Profile options"
@@ -175,13 +189,8 @@ function MemberProfile({ id }: { id: string }) {
             <span className="size-11" />
           )}
         </header>
-        <ProfileCollection profile={target} showAbout={showAbout} livePost={livePost} />
-        <div className="flex items-center justify-end gap-2 py-2.5 md:py-4">
-          {vibe && (
-            <p className="mr-auto hidden rounded-full bg-white/[.06] px-3 py-1.5 text-xs font-semibold text-white/80 sm:block">
-              {vibe.emoji} {vibe.label} today
-            </p>
-          )}
+        <ProfileCollection profile={target} viewer={self ? null : viewer} livePost={livePost} />
+        <div className="profile-actions flex items-center justify-end gap-2 py-2.5 md:py-4">
           {self ? (
             <Link to="/edit-profile" className="button-ghost">
               Edit profile
@@ -201,10 +210,10 @@ function MemberProfile({ id }: { id: string }) {
                 type="button"
                 disabled={existing === undefined}
                 onClick={openMessage}
-                className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-3 text-sm font-bold text-black disabled:opacity-50 md:flex-none md:min-w-44"
+                className="inline-flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-3 text-sm font-bold text-black disabled:opacity-50 md:flex-none md:min-w-44"
               >
                 <MessageCircle className="size-4 shrink-0" />
-                {existing ? "Open chat" : messageAnonymous ? "Message anonymously" : "Message"}
+                {existing ? "Open chat" : "Message"}
               </button>
             </>
           )}
@@ -321,14 +330,14 @@ function ProfileLoadFeedback({ issue }: { issue: ProfileLoadIssue }) {
       eyebrow: "Profile unavailable",
       title: "This profile isn't available.",
       copy: "It may have been removed or is no longer visible.",
-      action: "Back to people",
+      action: "Back to Discover",
       to: "/people" as const,
     },
     unexpected: {
       eyebrow: "Something went wrong",
       title: "We couldn't open this profile.",
-      copy: "Return to People and try again in a moment.",
-      action: "Back to people",
+      copy: "Return to Discover and try again in a moment.",
+      action: "Back to Discover",
       to: "/people" as const,
     },
   }[issue];

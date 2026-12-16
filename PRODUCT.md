@@ -9,7 +9,7 @@ This replaces the old discovery flow. The way people already use Facebook dating
 | Tab | What it is |
 |---|---|
 | Board | The home screen. Posts for the selected town, newest first. |
-| People | Search and browse profiles, then message them. |
+| Discover | Choose daily picks, a vibe, a question, an interest circle or search. |
 | Chats | Requests and conversations you have already answered. |
 | Alerts | Reports follow-ups, photo requests, and activity notices. |
 | You | Profile, verification, posts you wrote, and settings. |
@@ -44,17 +44,19 @@ Other members cannot see who an anonymous person is. NamFlirt still can, so a re
 - The sender can tap **Reveal me** later. Until they do, the other person only sees the anonymous label.
 - One account has one anonymous identity. A second account used to bother the same person is handled by reports and blocks.
 - A face photo on an anonymous post defeats the point. The composer warns before they post a photo that way.
-- An anonymous post never appears in People search, and search cannot reveal who wrote it.
+- An anonymous post never appears in Discover search, and search cannot reveal who wrote it.
 
-## People
+## Discover
 
-People is for finding someone by their profile and messaging them directly. The board is for posts. This tab is for the person.
+Discover starts with choices. Opening the tab shows no member profiles.
 
-Search sits at the top. The member types a name or a town, then narrows with age, gender, language, and what the person is open to: Tonight, This weekend, Serious, or Just chat. The list shows people who were active in that town recently.
+- **Find my match** offers up to three daily suggestions with reasons for each pick. Members can message directly.
+- **Today's vibes** lets members share a vibe for 24 hours or browse a specific vibe.
+- **Question of the day** shows the prompt first. Answer to read other replies and choose whose profile to open.
+- **Interest groups** highlights circles based on hobbies and occupation, including Students. Each circle opens on its board. Members can choose the People tab to see the group.
+- **Search** waits for a name, town, hobby or filter. Members can also choose interests in common.
 
-A profile shows photos, bio, town, and a line when they have a live post, such as “Posted in Rundu · Tonight.” The actions are **Message** and **Message anonymously**. A first message lands in that person’s Requests.
-
-Each member chooses **Visible in search** or **Hidden**. Hidden members can still post on the board and reply to chats. They do not show up when someone is browsing.
+Hidden members can still post and chat. Their profiles stay out of search, daily picks and circle member lists.
 
 ## Chats
 
@@ -72,7 +74,7 @@ Voice notes and photo requests follow after the board, requests, and direct mess
 
 ## Profile
 
-A profile still has a name, photos, age, town, languages, bio, and verification. A named post and a People result both open it.
+A profile still has a name, photos, age, town, languages, bio, and verification. A named post and a search result both open it.
 
 Verification is the trust signal. It appears on the profile and on named posts. Anonymous posts stay faceless.
 
@@ -104,7 +106,7 @@ These leave the app:
 - Swiping.
 - A map of exact locations.
 
-Discover, as a separate front door, is replaced by the Board and People tabs.
+The Board opens first. Discover offers several ways to meet people.
 
 ## First build
 
@@ -112,7 +114,7 @@ Discover, as a separate front door, is replaced by the Board and People tabs.
 2. A post with text, a quick chip, town, who they want to meet, and an anonymous switch.
 3. Message and anonymous message from the card, landing in Requests, then in the existing chats.
 4. Posts disappear after 24 hours.
-5. People search and profiles, with Visible in search / Hidden.
+5. Discover search and profiles, with Visible in search / Hidden.
 6. Report and block on posts.
 7. Remove likes, matches, and the match requirement on chat.
 

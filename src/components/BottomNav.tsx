@@ -102,6 +102,7 @@ function MobileLink({
       <span className={`nav-icon-well ${active ? "nav-icon-well-active" : ""}`}>
         <Icon className="size-5" strokeWidth={active ? 2.4 : 1.8} />
       </span>
+      <span>{label}</span>
     </Link>
   );
 }

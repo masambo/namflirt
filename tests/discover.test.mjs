@@ -7,6 +7,8 @@ import {
   dailyJitter,
   endOfNamibiaDay,
   isCircle,
+  suggestedCircles,
+  hasPeopleFilters,
   namibiaDay,
   questionForDay,
   scorePick,
@@ -104,5 +106,30 @@ test("daily jitter is stable and between 0 and 1", () => {
   for (const seed of ["a", "b", "2026-12-16:me:p1"]) {
     const value = dailyJitter(seed);
     assert.ok(value >= 0 && value <= 1);
+  }
+});
+
+test("student and interest suggestions use the member’s profile", () => {
+  const result = suggestedCircles({ occupation: "Student", hobbies: ["Gaming", "Art", "Fashion"] });
+  assert.deepEqual(
+    result.map((item) => item.id),
+    ["students", "gaming", "creatives"],
+  );
+  assert.deepEqual(suggestedCircles({ hobbies: [] }), []);
+});
+
+test("a blank search never fetches a directory", () => {
+  assert.equal(hasPeopleFilters({ query: "   ", minAge: 18, maxAge: 99 }), false);
+  for (const filter of [
+    { query: "Music" },
+    { sharedInterestsOnly: true },
+    { minAge: 35 },
+    { maxAge: 24 },
+    { chip: "tonight" },
+    { town: "Rundu" },
+    { language: "English" },
+    { gender: "female" },
+  ]) {
+    assert.equal(hasPeopleFilters(filter), true);
   }
 });

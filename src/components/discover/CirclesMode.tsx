@@ -58,7 +58,7 @@ function useMembership() {
 
 /** Interest circles: find people through something you both care about. */
 export function CirclesMode({ circle }: { circle?: string }) {
-  if (circle) return <CircleView id={circle} />;
+  if (circle) return <CircleView id={circle} key={circle} />;
   return <CircleList />;
 }
 
@@ -73,7 +73,7 @@ function CircleList() {
       <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
         <div>
           <h2 id="circles-title" className="text-2xl font-semibold tracking-[-.03em]">
-            Circles
+            Interest circles
           </h2>
           <p className="mt-1 text-sm text-white/60">
             Join up to {data?.max ?? 5} circles and meet people through what you love.
@@ -102,7 +102,7 @@ function CircleList() {
             >
               <span
                 aria-hidden="true"
-                className="grid size-12 shrink-0 place-items-center rounded-2xl bg-white/[.06] text-2xl"
+                className="grid size-10 sm:size-12 shrink-0 place-items-center rounded-2xl bg-white/[.06] text-2xl"
               >
                 {item.emoji}
               </span>
@@ -120,7 +120,7 @@ function CircleList() {
               onClick={() => void toggle(item, item.joined)}
               aria-pressed={item.joined}
               aria-label={item.joined ? `Leave ${item.label}` : `Join ${item.label}`}
-              className={`tap inline-flex h-9 shrink-0 items-center gap-1 self-start rounded-full px-3 text-xs font-semibold ${item.joined ? "bg-primary text-white" : "border border-white/15 text-white/80 hover:bg-white/5"}`}
+              className={`tap inline-flex min-h-11 shrink-0 items-center gap-1 self-start rounded-full px-3 text-xs font-semibold ${item.joined ? "bg-primary text-white" : "border border-white/15 text-white/80 hover:bg-white/5"}`}
             >
               {item.joined ? (
                 <>
@@ -146,7 +146,7 @@ function CircleView({ id }: { id: string }) {
   const navigate = useNavigate();
   const now = useNow();
   const message = useMessagePerson();
-  const [tab, setTab] = useState<"people" | "board">("people");
+  const [tab, setTab] = useState<"people" | "board">("board");
   const [body, setBody] = useState("");
   const [posting, setPosting] = useState(false);
   const [replyTo, setReplyTo] = useState<CirclePost | null>(null);
@@ -220,7 +220,7 @@ function CircleView({ id }: { id: string }) {
       <Link
         to="/people"
         search={{ mode: "circles" }}
-        className="mb-3 inline-flex min-h-9 items-center gap-1.5 text-sm font-semibold text-white/60 hover:text-white"
+        className="my-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-white/60 hover:text-white"
       >
         <ArrowLeft className="size-4" /> All circles
       </Link>
@@ -260,8 +260,8 @@ function CircleView({ id }: { id: string }) {
       >
         {(
           [
-            ["people", `People (${circle.members.length})`],
             ["board", `Board (${circle.posts.length})`],
+            ["people", `People (${circle.members.length})`],
           ] as const
         ).map(([value, label]) => (
           <button
@@ -295,7 +295,7 @@ function CircleView({ id }: { id: string }) {
                 message.open(
                   target,
                   circleOpeners(circle.label, target.interests?.find((item) => item.shared)?.label),
-                  `You're both in ${circle.label}. A first message lands in their requests.`,
+                  `You found them in ${circle.label}. Your message goes to their requests.`,
                 )
               }
             />
@@ -389,7 +389,7 @@ function CircleView({ id }: { id: string }) {
       )}
       {message.dialog}
       <FirstMessageDialog
-        key={replyTo?._id ?? "closed"}
+        key={replyTo?._id ?? "reply-closed"}
         open={Boolean(replyTo)}
         title={replyTo?.author ? `Reply to ${replyTo.author.displayName}` : "Reply"}
         description={

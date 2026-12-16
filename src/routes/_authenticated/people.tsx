@@ -1,19 +1,11 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
-import {
-  BadgeCheck,
-  CircleDot,
-  MessageCircle,
-  MessageCircleQuestion,
-  Search,
-  SlidersHorizontal,
-  Sparkles,
-  Sun,
-} from "lucide-react";
+import { BadgeCheck, ArrowLeft, MessageCircle, Search, SlidersHorizontal } from "lucide-react";
 import { CirclesMode } from "@/components/discover/CirclesMode";
 import { PicksMode } from "@/components/discover/PicksMode";
 import { QuestionMode } from "@/components/discover/QuestionMode";
 import { VibesMode } from "@/components/discover/VibesMode";
+import { useNow } from "@/hooks/use-now";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { FirstMessageDialog } from "@/components/FirstMessageDialog";
@@ -25,15 +17,11 @@ import { GENDERS, LANGUAGES, calcAge } from "@/lib/constants";
 import { NAMIBIAN_TOWNS, POST_CHIPS, canonicalTown, type PostChip } from "../../../shared/board";
 import { openersFor } from "../../../shared/connect";
 
-const MODES = [
-  { id: "picks", label: "For you", Icon: Sparkles },
-  { id: "vibes", label: "Vibes", Icon: Sun },
-  { id: "question", label: "Question", Icon: MessageCircleQuestion },
-  { id: "circles", label: "Circles", Icon: CircleDot },
-  { id: "search", label: "Search", Icon: Search },
-] as const;
+import { DiscoverHome } from "@/components/discover/DiscoverHome";
+import { hasPeopleFilters } from "../../../shared/discover";
 
-type Mode = (typeof MODES)[number]["id"];
+const MODES = ["picks", "vibes", "question", "circles", "search"] as const;
+type Mode = (typeof MODES)[number];
 
 interface DiscoverSearch {
   mode?: Mode;
@@ -43,40 +31,29 @@ interface DiscoverSearch {
 export const Route = createFileRoute("/_authenticated/people")({
   component: People,
   validateSearch: (search: Record<string, unknown>): DiscoverSearch => ({
-    mode: MODES.some((item) => item.id === search.mode) ? (search.mode as Mode) : undefined,
+    mode: MODES.some((item) => item === search.mode) ? (search.mode as Mode) : undefined,
     circle: typeof search.circle === "string" ? search.circle.slice(0, 40) : undefined,
   }),
 });
 
 /** Discover: several ways to find people, each with its own reason to look. */
 function People() {
-  const { mode = "picks", circle } = Route.useSearch();
+  const { mode, circle } = Route.useSearch();
   const navigate = useNavigate({ from: "/people" });
   const go = (next: Mode) => void navigate({ search: { mode: next } });
   return (
     <main className="page-enter app-page page-width max-w-4xl">
-      <h1 className="sr-only">Discover people</h1>
-      <nav
-        aria-label="Ways to discover"
-        className="my-3 grid grid-cols-5 gap-1 rounded-2xl border border-white/8 bg-white/[.025] p-1 md:my-5"
-      >
-        {MODES.map(({ id, label, Icon }) => (
-          <button
-            key={id}
-            type="button"
-            aria-current={mode === id ? "page" : undefined}
-            onClick={() => go(id)}
-            className={`tap flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] font-semibold transition sm:flex-row sm:gap-1.5 sm:text-sm ${
-              mode === id
-                ? "bg-primary text-white shadow-[0_6px_18px_rgba(255,79,135,.25)]"
-                : "text-white/60 hover:bg-white/5 hover:text-white"
-            }`}
-          >
-            <Icon className="size-[18px] shrink-0" strokeWidth={mode === id ? 2.4 : 1.9} />
-            <span className="truncate">{label}</span>
-          </button>
-        ))}
-      </nav>
+      {!mode ? (
+        <DiscoverHome />
+      ) : mode === "circles" && circle ? null : (
+        <Link
+          to="/people"
+          search={{}}
+          className="my-2 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-white/75 hover:text-white"
+        >
+          <ArrowLeft className="size-4" /> Discover
+        </Link>
+      )}
       {mode === "picks" && <PicksMode onExplore={go} />}
       {mode === "vibes" && <VibesMode />}
       {mode === "question" && <QuestionMode />}
@@ -124,11 +101,7 @@ function SearchMode() {
   const navigate = useNavigate();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [sharedOnly, setSharedOnly] = useState(false);
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
-    return () => window.clearInterval(timer);
-  }, []);
+  const now = useNow();
   const [query, setQuery] = useState("");
   const [deferred, setDeferred] = useState("");
   const [gender, setGender] = useState("");
@@ -145,8 +118,8 @@ function SearchMode() {
   const request = useMutation(api.conversations.request);
   const reply = useMutation(api.posts.reply);
   const range = ages.find((item) => item.id === age) ?? ages[0];
-  const people = useQuery(api.people.search, {
-    query: deferred || undefined,
+  const filters = {
+    query: deferred.trim() || undefined,
     gender: gender || undefined,
     minAge: range.min,
     maxAge: range.max,
@@ -154,7 +127,9 @@ function SearchMode() {
     chip: chip || undefined,
     town: town || undefined,
     sharedInterestsOnly: sharedOnly || undefined,
-  }) as Person[] | undefined;
+  };
+  const searching = hasPeopleFilters(filters) && deferred.trim() === query.trim();
+  const people = useQuery(api.people.search, searching ? filters : "skip") as Person[] | undefined;
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDeferred(query), 250);
@@ -196,8 +171,8 @@ function SearchMode() {
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Name, town or interest"
-              className="field-input h-12 w-full rounded-full pl-11"
+              placeholder="Name, town or hobby"
+              className="field-input h-12 w-full rounded-full pr-2 pl-11 placeholder:text-white/55"
             />
           </label>
           <button
@@ -208,7 +183,7 @@ function SearchMode() {
             className="inline-flex h-12 shrink-0 items-center gap-2 rounded-full border border-white/15 px-4 text-sm font-semibold hover:bg-white/5"
           >
             <SlidersHorizontal className="size-4 text-primary" />
-            Filters{" "}
+            <span className="max-[420px]:sr-only">Filters</span>
             {filterCount > 0 && (
               <span className="rounded-full bg-primary/15 px-1.5 text-xs text-primary">
                 {filterCount}
@@ -275,25 +250,36 @@ function SearchMode() {
           </div>
         </div>
       </header>
-      <div
-        role="group"
-        aria-label="Browse people"
-        className="mb-4 flex gap-1 border-b border-white/10"
+      <button
+        type="button"
+        aria-pressed={sharedOnly}
+        onClick={() => setSharedOnly(!sharedOnly)}
+        className="mb-4 min-h-11 rounded-full border border-white/15 px-4 text-sm font-semibold text-white/75 aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary"
       >
-        {["Recently active", "Interests in common"].map((label, i) => (
-          <button
-            key={label}
-            type="button"
-            aria-pressed={sharedOnly === Boolean(i)}
-            onClick={() => setSharedOnly(Boolean(i))}
-            className="min-h-11 border-b-2 border-transparent px-3 text-sm font-semibold text-white/55 aria-pressed:border-primary aria-pressed:text-white"
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+        {sharedOnly ? "✓ " : "+ "}Interests in common
+      </button>
+      {!searching && !query.trim() && (
+        <section className="rounded-3xl border border-white/10 bg-card p-6 text-center">
+          <h1 className="text-xl font-semibold">Who are you looking for?</h1>
+          <p className="mt-2 text-sm text-white/65">
+            Try a name, town or hobby, or choose a filter.
+          </p>
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            {["Hiking", "Music", "Gaming", "Cooking", "Reading"].map((item) => (
+              <button
+                key={item}
+                type="button"
+                onClick={() => setQuery(item)}
+                className="button-ghost"
+              >
+                {item}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
       <div className="grid gap-2.5 sm:grid-cols-2">
-        {!people
+        {searching && !people
           ? Array.from({ length: 4 }).map((_, index) => (
               <div key={index} className="h-28 animate-pulse rounded-2xl bg-white/5" />
             ))
@@ -395,7 +381,7 @@ function SearchMode() {
             </h2>
             <p className="mt-2 text-sm text-white/40">
               {sharedOnly
-                ? "Add interests to your profile or browse recently active people."
+                ? "Add interests to your profile or try another filter."
                 : "Try another town, name or interest."}
             </p>
             {sharedOnly && (
