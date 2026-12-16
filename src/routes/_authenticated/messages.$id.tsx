@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
-import { ArrowLeft, Check, CheckCheck, Send } from "lucide-react";
+import { ArrowLeft, Check, CheckCheck, Eye, Send, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { actionError } from "@/lib/actionErrors";
@@ -9,7 +9,8 @@ import { MemberAvatar } from "@/components/MemberPhoto";
 import { MemberActionsMenu } from "@/components/MemberActionsMenu";
 import { ReportDialog, type ReportReason } from "@/components/ReportDialog";
 import { isOnline, presenceLabel } from "@/lib/presence";
-import type { Message, Profile } from "@/lib/types";
+import type { ConversationPost, Message, Profile } from "@/lib/types";
+import { dayLabel, replyIdeasFor } from "../../../shared/connect";
 
 export const Route = createFileRoute("/_authenticated/messages/$id")({
   component: ConversationView,
@@ -25,6 +26,7 @@ interface Detail {
   messages: Message[];
   viewerProfileId: string;
   canSeeReadReceipts: boolean;
+  post?: ConversationPost | null;
 }
 
 type SendMessageResult = {
@@ -51,6 +53,8 @@ function ConversationView() {
   const [reportOpen, setReportOpen] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [now, setNow] = useState(Date.now());
+  const [confirmReveal, setConfirmReveal] = useState(false);
+  const composer = useRef<HTMLInputElement>(null);
   const messageList = useRef<HTMLDivElement>(null);
   const openedMessages = useRef<{ id: string; ids: Set<string> } | null>(null);
   const messageCount = detail?.messages.length;
@@ -142,6 +146,13 @@ function ConversationView() {
   const other = detail.other;
   const otherOnline = !detail.anonymous && isOnline(other?.lastActive, now);
   const canWrite = !detail.incomingRequest && !detail.ignored;
+  const sentAny = detail.messages.some(
+    (message) => message.senderProfileId === detail.viewerProfileId,
+  );
+  const replyIdeas =
+    canWrite && !sentAny && detail.messages.length > 0 && !text
+      ? replyIdeasFor({ chip: detail.post?.chip, town: detail.post?.town })
+      : [];
   return (
     <div key={id} className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-[#181816]">
       <header className="flex items-center gap-3 border-b border-white/8 px-4 py-3.5">
@@ -200,57 +211,132 @@ function ConversationView() {
         ref={messageList}
         className="min-h-0 flex-1 overscroll-contain overflow-y-auto px-4 py-5 sm:px-6"
       >
+        {detail.post ? <PostContext post={detail.post} /> : null}
         {detail.canReveal ? (
-          <button
-            type="button"
-            onClick={() => void reveal({ conversationId: id })}
-            className="tap mx-auto mb-6 block rounded-full border border-primary px-4 py-2 text-sm font-semibold text-primary"
-          >
-            Reveal me
-          </button>
+          confirmReveal ? (
+            <div className="mx-auto mb-6 max-w-sm rounded-2xl border border-primary/30 bg-primary/[.06] p-4 text-center">
+              <p className="text-sm font-semibold">Show them who you are?</p>
+              <p className="mt-1 text-xs leading-relaxed text-white/60">
+                They'll see your name, photos and profile in this chat. You can't hide again
+                afterwards.
+              </p>
+              <div className="mt-3 flex justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setConfirmReveal(false);
+                    try {
+                      await reveal({ conversationId: id });
+                      toast.success("Revealed. They can now see your profile.");
+                    } catch {
+                      toast.error("Not revealed", { description: "Please try again." });
+                    }
+                  }}
+                  className="tap rounded-full bg-primary px-4 py-2 text-sm font-semibold text-white"
+                >
+                  Reveal me
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmReveal(false)}
+                  className="tap rounded-full border border-white/15 px-4 py-2 text-sm font-semibold text-white/70"
+                >
+                  Not yet
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmReveal(true)}
+              className="tap mx-auto mb-6 flex items-center gap-2 rounded-full border border-primary px-4 py-2 text-sm font-semibold text-primary"
+            >
+              <Eye className="size-4" /> Reveal me
+            </button>
+          )
         ) : null}
         <div className="space-y-2.5">
-          {detail.messages.map((message) => {
+          {detail.messages.map((message, index) => {
             const mine = message.senderProfileId === detail.viewerProfileId;
             const arrived =
               openedMessages.current?.id === id && !openedMessages.current.ids.has(message._id);
+            const day = dayLabel(message.createdAt, now);
+            const previous = detail.messages[index - 1];
+            const newDay = !previous || dayLabel(previous.createdAt, now) !== day;
             return (
-              <div key={message._id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
-                <div
-                  className={`${arrived ? "bubble-in" : ""} max-w-[85%] [overflow-wrap:anywhere] rounded-[1.35rem] px-4 py-2.5 text-sm leading-relaxed sm:max-w-[78%] ${mine ? "rounded-br-md bg-primary text-white shadow-[0_8px_24px_rgba(255,79,135,.18)]" : "rounded-bl-md border border-white/8 bg-white/[.06] text-white/85"}`}
-                >
-                  <p>{message.body}</p>
-                  <span
-                    className={`mt-1 flex items-center justify-end gap-1.5 text-[9px] ${mine ? "text-white/58" : "text-white/25"}`}
+              <div key={message._id}>
+                {newDay ? (
+                  <p className="py-3 text-center text-[11px] font-semibold uppercase tracking-wider text-white/35">
+                    {day}
+                  </p>
+                ) : null}
+                <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
+                  <div
+                    className={`${arrived ? "bubble-in" : ""} max-w-[85%] [overflow-wrap:anywhere] rounded-[1.35rem] px-4 py-2.5 text-sm leading-relaxed sm:max-w-[78%] ${mine ? "rounded-br-md bg-primary text-white shadow-[0_8px_24px_rgba(255,79,135,.18)]" : "rounded-bl-md border border-white/8 bg-white/[.06] text-white/85"}`}
                   >
-                    <time>
-                      {new Intl.DateTimeFormat("en", {
-                        hour: "numeric",
-                        minute: "2-digit",
-                      }).format(message.createdAt)}
-                    </time>
-                    {mine && detail.canSeeReadReceipts ? (
-                      <span className="inline-flex items-center gap-0.5 font-semibold">
-                        {message.readAt ? (
-                          <CheckCheck className="h-3 w-3" />
-                        ) : (
-                          <Check className="h-3 w-3" />
-                        )}
-                        {message.readAt ? "Read" : "Sent"}
-                      </span>
-                    ) : null}
-                  </span>
+                    <p>{message.body}</p>
+                    <span
+                      className={`mt-1 flex items-center justify-end gap-1.5 text-[9px] ${mine ? "text-white/58" : "text-white/25"}`}
+                    >
+                      <time>
+                        {new Intl.DateTimeFormat("en", {
+                          hour: "numeric",
+                          minute: "2-digit",
+                        }).format(message.createdAt)}
+                      </time>
+                      {mine && detail.canSeeReadReceipts ? (
+                        <span className="inline-flex items-center gap-0.5 font-semibold">
+                          {message.readAt ? (
+                            <CheckCheck className="h-3 w-3" />
+                          ) : (
+                            <Check className="h-3 w-3" />
+                          )}
+                          {message.readAt ? "Read" : "Sent"}
+                        </span>
+                      ) : null}
+                    </span>
+                  </div>
                 </div>
               </div>
             );
           })}
         </div>
+        {replyIdeas.length > 0 ? (
+          <div className="mt-6" role="group" aria-label="Reply ideas">
+            <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-white/50">
+              <Sparkles className="size-3.5 text-primary" /> Not sure what to say?
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {replyIdeas.map((idea) => (
+                <button
+                  key={idea}
+                  type="button"
+                  onClick={() => {
+                    setText(idea);
+                    composer.current?.focus();
+                  }}
+                  className="tap rounded-2xl border border-white/12 px-3 py-2 text-left text-[13px] text-white/80 hover:border-primary/50 hover:bg-primary/[.06]"
+                >
+                  {idea}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
       </div>
       {detail.incomingRequest ? (
         <div className="grid grid-cols-2 gap-2 border-t border-white/8 p-3">
           <button
             type="button"
-            onClick={() => void accept({ conversationId: id })}
+            onClick={async () => {
+              try {
+                await accept({ conversationId: id });
+                toast.success("Request accepted. Say hello!");
+                composer.current?.focus();
+              } catch {
+                toast.error("Request not accepted", { description: "Please try again." });
+              }
+            }}
             className="tap inline-flex h-11 min-w-0 items-center justify-center rounded-full bg-primary px-3 text-sm font-semibold text-white"
           >
             Accept
@@ -275,6 +361,7 @@ function ConversationView() {
       {canWrite ? (
         <form onSubmit={send} className="flex gap-2 border-t border-white/8 p-3">
           <input
+            ref={composer}
             value={text}
             onChange={(event) => setText(event.target.value)}
             placeholder="Write a message"
@@ -299,6 +386,21 @@ function ConversationView() {
         onOpenChange={setReportOpen}
         onSubmit={(reason, details) => void submitReport(reason, details)}
       />
+    </div>
+  );
+}
+
+function PostContext({ post }: { post: ConversationPost }) {
+  return (
+    <div className="mx-auto mb-5 max-w-md rounded-2xl border border-white/10 bg-[#eee3d5] px-4 py-3 text-[#392d28]">
+      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#785343]">
+        {post.mine ? "Replying to your post" : "You replied to their post"}
+        {post.chip !== "general" ? ` · ${post.chipLabel}` : ""} · {post.town}
+        {post.live ? "" : " · Expired"}
+      </p>
+      <p className="mt-1 line-clamp-3 whitespace-pre-line font-serif text-lg leading-snug [overflow-wrap:anywhere]">
+        {post.body || (post.hasPhoto ? "A photo post" : "A board post")}
+      </p>
     </div>
   );
 }

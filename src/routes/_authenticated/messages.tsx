@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { isOnline } from "@/lib/presence";
 import type { Conversation } from "@/lib/types";
 import { MemberAvatar } from "@/components/MemberPhoto";
+import { inboxTime } from "../../../shared/connect";
 
 export const Route = createFileRoute("/_authenticated/messages")({ component: MessagesLayout });
 
@@ -104,6 +105,11 @@ function MessagesLayout() {
                           <div className="flex items-center gap-3">
                             <ConversationBody conversation={conversation} now={now} />
                           </div>
+                          {conversation.post?.mine ? (
+                            <p className="mt-2 truncate rounded-lg bg-white/[.04] px-3 py-1.5 text-xs text-white/55">
+                              Re: your post “{conversation.post.body || "Photo"}”
+                            </p>
+                          ) : null}
                           <div className="mt-3 flex gap-2">
                             <button
                               type="button"
@@ -231,11 +237,7 @@ function ConversationBody({ conversation, now }: { conversation: Conversation; n
             {conversation.displayName}
           </h2>
           <time className="shrink-0 text-xs text-white/55">
-            {conversation.lastMessageAt
-              ? new Intl.DateTimeFormat("en", { hour: "numeric", minute: "2-digit" }).format(
-                  conversation.lastMessageAt,
-                )
-              : "New"}
+            {conversation.lastMessageAt ? inboxTime(conversation.lastMessageAt, now) : "New"}
           </time>
         </div>
         <div className="mt-1 flex items-center gap-2">

@@ -1,13 +1,13 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
-import { Crown, LayoutGrid, MessageCircle, ShieldCheck, UserRound, Users } from "lucide-react";
+import { Compass, Crown, LayoutGrid, MessageCircle, ShieldCheck, UserRound } from "lucide-react";
 import { Brand } from "@/components/Brand";
 import { NotificationCenter } from "@/components/NotificationCenter";
 import { api } from "@/lib/api";
 
 const primaryTabs = [
   { to: "/board", label: "Board", Icon: LayoutGrid },
-  { to: "/people", label: "People", Icon: Users },
+  { to: "/people", label: "Discover", Icon: Compass },
   { to: "/messages", label: "Chats", Icon: MessageCircle },
 ] as const;
 
@@ -93,10 +93,16 @@ function MobileLink({
   active: boolean;
 }) {
   return (
-    <Link to={to} aria-label={label} title={label} className={`mobile-nav-item ${active ? "text-primary" : "text-white/60"}`}>
+    <Link
+      to={to}
+      aria-label={label}
+      title={label}
+      className={`mobile-nav-item ${active ? "text-primary" : "text-white/60"}`}
+    >
       <span className={`nav-icon-well ${active ? "nav-icon-well-active" : ""}`}>
         <Icon className="size-5" strokeWidth={active ? 2.4 : 1.8} />
       </span>
+      <span>{label}</span>
     </Link>
   );
 }

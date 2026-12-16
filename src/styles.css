@@ -358,7 +358,7 @@
   }
   .nav-icon-well {
     display: grid;
-    height: 2.25rem;
+    height: 1.8rem;
     min-width: 2.75rem;
     place-items: center;
     border-radius: 999px;
@@ -1708,4 +1708,81 @@
     opacity: 1;
     transform: none;
   }
+}
+
+.discovery-match {
+  background: linear-gradient(112deg, #541837 8%, #952a50 56%, #fa785f);
+}
+@media (max-width: 540px) {
+  .discovery-sunset { right: -.75rem; height: 80%; }
+}
+
+/* Small screens use a single scrolling profile with a persistent action row. */
+@media (max-width: 767px) {
+  .member-profile { display: block; height: auto; }
+  .profile-spread { display: block; }
+  .profile-actions {
+    position: sticky;
+    z-index: 10;
+    bottom: var(--nav-space);
+    margin-inline: -.75rem;
+    padding-inline: .75rem;
+    background: #11110ff5;
+    border-top: 1px solid var(--border);
+    backdrop-filter: blur(16px);
+  }
+  .collection-album { height: auto; }
+  .collection-backdrop { display: none; }
+  .collection-print {
+    flex: none;
+    height: clamp(14rem, min(110vw, 55svh, 100svh - 21rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)), 32rem);
+    margin: 0;
+    border: none;
+    transform: none;
+  }
+  .collection-print > img { object-position: center 32%; }
+  .collection-caption {
+    margin: 0;
+    padding: 1rem 1.25rem;
+    transform: none;
+    background: #241e20;
+    box-shadow: none;
+    color: #fff;
+  }
+  .collection-thumbnails { background: #241e20; padding: 0 1rem .8rem; }
+  .collection-thumbnails img { border-radius: .55rem; border: none; }
+  .collection-notes { background: #f5ece0; }
+}
+@media (max-width: 767px) and (max-height: 650px) {
+  .collection-caption { padding-block: .55rem; }
+  .collection-caption h1 { font-size: 1.5rem; }
+  .collection-thumbnails { padding-bottom: .25rem; }
+  .collection-print { height: max(13rem, 100svh - 22rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+}
+@media (min-width: 768px) {
+  .member-profile { min-height: 32rem; }
+}
+
+.board-composer[role="dialog"] {
+  /* Keep Radix's exit state consistent if the device rotates during dismissal. */
+  animation: none;
+  grid-template-rows: auto minmax(0,1fr) auto;
+  max-height: min(90dvh, 50rem);
+  border-radius: 1.5rem;
+  overflow: hidden;
+}
+@media (max-width: 639px) {
+  .board-composer[role="dialog"] {
+    inset: auto 0 0;
+    translate: none;
+    transform: none;
+    max-height: calc(100dvh - max(1rem, env(safe-area-inset-top)));
+    padding-bottom: env(safe-area-inset-bottom);
+    border-radius: 1.5rem 1.5rem 0 0;
+  }
+}
+
+@media (max-height: 480px) {
+  .board-composer[role="dialog"] { display: block; overflow-y: auto; }
+  .board-composer fieldset { overflow: visible; }
 }

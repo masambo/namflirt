@@ -1,53 +1,27 @@
 import { BadgeCheck, MapPin } from "lucide-react";
-import { calcAge } from "@/lib/constants";
+import { calcAge, RELATIONSHIP_GOALS } from "@/lib/constants";
 import { formatLocation } from "@/lib/location";
 import type { Profile } from "@/lib/types";
 import { ProfileAlbum } from "@/components/ProfileAlbum";
 
-export function CollectionSwitch({
-  showAbout,
-  setShowAbout,
-}: {
-  showAbout: boolean;
-  setShowAbout: (show: boolean) => void;
-}) {
-  return (
-    <div
-      className="flex items-center gap-1 rounded-full border border-white/10 p-1 md:hidden"
-      aria-label="Profile view"
-      role="group"
-    >
-      {["Photos", "About"].map((label, i) => (
-        <button
-          type="button"
-          key={label}
-          aria-pressed={showAbout === Boolean(i)}
-          onClick={() => setShowAbout(Boolean(i))}
-          className="rounded-full px-4 py-2 text-sm font-semibold text-white/60 aria-pressed:bg-white/12 aria-pressed:text-white"
-        >
-          {label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 export function ProfileCollection({
   profile,
-  showAbout,
+  viewer,
   livePost,
 }: {
   profile: Profile;
-  showAbout: boolean;
+  viewer?: Profile | null;
   livePost?: { town: string; chipLabel: string } | null;
 }) {
   const age = calcAge(profile.dateOfBirth);
+  const goal = RELATIONSHIP_GOALS.find((item) => item.value === profile.relationshipGoal)?.label;
+  const shared = new Set(viewer?.hobbies.map((item) => item.toLowerCase()));
   const identity = (
     <>
       <div className="flex items-baseline gap-2">
-        <h1 className="min-w-0 break-words font-serif text-[clamp(2rem,5vw,3.75rem)] italic leading-none tracking-[-.045em]">
+        <h1 className="min-w-0 [overflow-wrap:anywhere] text-[clamp(1.8rem,5vw,3.5rem)] font-bold leading-none tracking-[-.045em]">
           {profile.displayName}
-          {age ? <span className="ml-2 font-sans text-[.42em] font-medium">{age}</span> : null}
+          {age ? <span className="ml-2 font-sans text-[.62em] font-medium">{age}</span> : null}
         </h1>
         {profile.verified && (
           <BadgeCheck
@@ -56,7 +30,7 @@ export function ProfileCollection({
           />
         )}
       </div>
-      <p className="mt-1.5 flex items-center gap-1.5 text-xs font-medium opacity-80">
+      <p className="mt-1.5 flex items-center gap-1.5 text-xs font-medium opacity-90 [overflow-wrap:anywhere]">
         <MapPin className="size-3.5 shrink-0" />
         {formatLocation(profile)}
       </p>
@@ -64,16 +38,15 @@ export function ProfileCollection({
   );
 
   return (
-    <article className="grid min-h-0 overflow-hidden rounded-xl border border-white/10 bg-[#33292a] md:grid-cols-[minmax(0,1.5fr)_minmax(17rem,1fr)]">
-      <div className={`min-h-0 min-w-0 ${showAbout ? "hidden md:block" : ""}`}>
+    <article className="profile-spread grid min-w-0 min-h-0 overflow-hidden rounded-3xl border border-white/10 bg-[#302426] md:grid-cols-[minmax(0,1.5fr)_minmax(17rem,1fr)]">
+      <div className="min-h-0 min-w-0">
         <ProfileAlbum photos={profile.photos} name={profile.displayName} caption={identity} />
       </div>
       <section
         aria-label="About this member"
-        className={`collection-notes min-h-0 overflow-y-auto overscroll-contain p-6 md:block md:p-8 lg:p-10 ${showAbout ? "" : "hidden"}`}
+        className="collection-notes min-w-0 min-h-0 p-5 [overflow-wrap:anywhere] md:overflow-y-auto md:p-8 lg:p-10"
       >
-        <div className="mb-5 md:hidden">{identity}</div>
-        <h2 className="mb-4 border-t border-[#a78b77]/60 pt-4 text-xs font-bold uppercase tracking-[.14em]">
+        <h2 className="mb-3 text-xs font-extrabold uppercase tracking-[.14em] text-[#894658]">
           About {profile.displayName.split(" ")[0]}
         </h2>
         {profile.bio && (
@@ -86,14 +59,6 @@ export function ProfileCollection({
             {livePost.chipLabel} · {livePost.town}
           </p>
         )}
-        <dl className="mt-5 divide-y divide-[#392721]/15">
-          <Detail label="Looking for" value={profile.relationshipGoal} />
-          <Detail label="Culture" value={profile.tribe} />
-          <Detail label="Languages" value={profile.languages.join(", ")} />
-          <Detail label="Work" value={profile.occupation} />
-          <Detail label="Education" value={profile.education} />
-          <Detail label="Faith" value={profile.religion} />
-        </dl>
         {profile.hobbies.length > 0 && (
           <div className="mt-5">
             <h3 className="text-xs font-semibold text-[#695950]">Interests</h3>
@@ -101,14 +66,23 @@ export function ProfileCollection({
               {profile.hobbies.map((hobby) => (
                 <li
                   key={hobby}
-                  className="rounded-sm border border-[#392721]/20 px-2.5 py-1 font-serif text-base italic"
+                  className={`rounded-full border px-3 py-1.5 text-sm font-medium ${shared.has(hobby.toLowerCase()) ? "border-[#973552]/30 bg-[#ffccd8] text-[#7c1c3e]" : "border-[#392721]/20"}`}
                 >
+                  {shared.has(hobby.toLowerCase()) && "Both into "}
                   {hobby}
                 </li>
               ))}
             </ul>
           </div>
         )}
+        <dl className="mt-5 divide-y divide-[#392721]/15">
+          <Detail label="Looking for" value={goal ?? profile.relationshipGoal} />
+          <Detail label="Culture" value={profile.tribe} />
+          <Detail label="Languages" value={profile.languages.join(", ")} />
+          <Detail label="Work" value={profile.occupation} />
+          <Detail label="Education" value={profile.education} />
+          <Detail label="Faith" value={profile.religion} />
+        </dl>
       </section>
     </article>
   );

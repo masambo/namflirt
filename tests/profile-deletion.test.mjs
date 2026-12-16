@@ -276,8 +276,13 @@ test("People shows shared interests and only quotes a visible member's live name
   assert.deepEqual(result.interests[0], { label: "Music", shared: true });
   member.hobbies = [];
   assert.deepEqual(await people.search._handler(ctx, { sharedInterestsOnly: true }), []);
-  other.searchVisible = false;
   assert.deepEqual(await people.search._handler(ctx, {}), []);
+  assert.deepEqual(await people.search._handler(ctx, {query:" ",minAge:18,maxAge:99}), []);
+  other.isDemo = true;
+  assert.deepEqual(await people.search._handler(ctx, { query: "hiking" }), []);
+  other.isDemo = false;
+  other.searchVisible = false;
+  assert.deepEqual(await people.search._handler(ctx, { query: "hiking" }), []);
 });
 
 test("board posts accept free text without a tag and preserve the optional preset", async () => {

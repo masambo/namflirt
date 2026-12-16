@@ -1,4 +1,4 @@
-import { mutation, query, type MutationCtx } from "./_generated/server";
+import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
@@ -7,6 +7,8 @@ import {
   ageFromDateOfBirth,
   anonymousLabel,
   boardLimits,
+  chipLabel,
+  isLivePost,
   withinLimit,
 } from "../shared/board";
 import { currentUsageMonth, normalizePlan } from "./plans";
@@ -112,7 +114,8 @@ export async function requestConversation(
   if (blockedGate) return { status: blockedGate };
   if (profile._id === targetId) return { status: "self" as const };
   const target = await ctx.db.get(targetId);
-  if (!target || !target.completed || !isProfileActive(target)) return { status: "not_found" as const };
+  if (!target || !target.completed || !isProfileActive(target))
+    return { status: "not_found" as const };
   if (await isBlocked(ctx, profile._id, targetId)) return { status: "blocked" as const };
   const clean = body.trim().slice(0, 1000);
   if (!clean) return { status: "empty" as const };
@@ -166,9 +169,8 @@ export async function requestConversation(
     return { status: "plan_limit" as const, kind: "messages" as const, limit: messageLimit, plan };
   }
 
-  const [userA, userB] = String(profile._id) < String(targetId)
-    ? [profile._id, targetId]
-    : [targetId, profile._id];
+  const [userA, userB] =
+    String(profile._id) < String(targetId) ? [profile._id, targetId] : [targetId, profile._id];
   const conversationId =
     existing?._id ??
     (await ctx.db.insert("conversations", {
@@ -184,7 +186,11 @@ export async function requestConversation(
     senderTown,
     postId,
   });
-  await bumpToday(ctx, profile, anonymous ? ["newChatsUsedToday", "anonymousMessagesUsedToday"] : ["newChatsUsedToday"]);
+  await bumpToday(
+    ctx,
+    profile,
+    anonymous ? ["newChatsUsedToday", "anonymousMessagesUsedToday"] : ["newChatsUsedToday"],
+  );
   if (postId && existing?.postId !== postId) {
     const post = await ctx.db.get(postId);
     if (post) await ctx.db.patch(postId, { messageCount: post.messageCount + 1 });
@@ -192,6 +198,26 @@ export async function requestConversation(
   const conversation = await ctx.db.get(conversationId);
   if (!conversation) return { status: "not_found" as const };
   return deliverMessage(ctx, conversation, profile, clean);
+}
+
+/** The board post a conversation started from, as either person may see it. */
+async function postContext(
+  ctx: QueryCtx,
+  conversation: Doc<"conversations">,
+  viewerId: Id<"profiles">,
+) {
+  if (!conversation.postId) return null;
+  const post = await ctx.db.get(conversation.postId);
+  if (!post || post.removedAt) return null;
+  return {
+    body: post.body.slice(0, 160),
+    hasPhoto: Boolean(post.photoId),
+    chip: post.chip,
+    chipLabel: chipLabel(post.chip),
+    town: post.town,
+    mine: post.authorProfileId === viewerId,
+    live: isLivePost(post),
+  };
 }
 
 function publicConversation(
@@ -207,7 +233,9 @@ function publicConversation(
     lastMessage: conversation.lastMessage,
     lastMessageAt: conversation.lastMessageAt,
     other: hidden ? null : other,
-    displayName: hidden ? anonymousLabel(conversation.senderTown) : (other?.displayName ?? "Member"),
+    displayName: hidden
+      ? anonymousLabel(conversation.senderTown)
+      : (other?.displayName ?? "Member"),
     anonymous: hidden,
     canReveal: conversation.anonymousSender === viewerId && !conversation.revealedAt,
     incomingRequest: conversation.status === "request" && conversation.requestedBy !== viewerId,
@@ -242,13 +270,16 @@ export const list = query({
           .query("messages")
           .withIndex("by_conversation", (q) => q.eq("conversationId", conversation._id))
           .collect();
-        return publicConversation(
-          conversation,
-          profile._id,
-          other,
-          messages.filter((message) => message.senderProfileId !== profile._id && !message.readAt)
-            .length,
-        );
+        return {
+          ...publicConversation(
+            conversation,
+            profile._id,
+            other,
+            messages.filter((message) => message.senderProfileId !== profile._id && !message.readAt)
+              .length,
+          ),
+          post: await postContext(ctx, conversation, profile._id),
+        };
       }),
     );
     return rows
@@ -282,7 +313,14 @@ export const request = mutation({
   },
   handler: async (ctx, args) => {
     const profile = await requireViewer(ctx);
-    return requestConversation(ctx, profile, args.profileId, args.body, args.anonymous, args.postId);
+    return requestConversation(
+      ctx,
+      profile,
+      args.profileId,
+      args.body,
+      args.anonymous,
+      args.postId,
+    );
   },
 });
 
@@ -312,6 +350,7 @@ export const detail = query({
     );
     return {
       ...publicConversation(conversation, profile._id, other, 0),
+      post: await postContext(ctx, conversation, profile._id),
       messages: visibleMessages,
       viewerProfileId: profile._id,
       canSeeReadReceipts: planLimits[normalizePlan(profile.plan)].readReceipts,

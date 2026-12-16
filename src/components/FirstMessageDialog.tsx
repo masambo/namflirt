@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Sparkles } from "lucide-react";
 import { AnonymousSwitch } from "@/components/AnonymousSwitch";
 import {
   Dialog,
@@ -13,7 +14,7 @@ export function FirstMessageDialog({
   open,
   title,
   description,
-  starter,
+  starters = [],
   anonymous,
   busy,
   onOpenChange,
@@ -23,7 +24,7 @@ export function FirstMessageDialog({
   open: boolean;
   title: string;
   description: string;
-  starter?: string;
+  starters?: string[];
   anonymous: boolean;
   busy: boolean;
   onOpenChange: (open: boolean) => void;
@@ -42,7 +43,9 @@ export function FirstMessageDialog({
       <DialogContent className="border-white/10 bg-[#191917] text-white sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription className="text-white/45">{description}</DialogDescription>
+          <DialogDescription className="text-white/45 [overflow-wrap:anywhere]">
+            {description}
+          </DialogDescription>
         </DialogHeader>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <AnonymousSwitch checked={anonymous} onChange={onAnonymousChange} disabled={busy} />
@@ -50,15 +53,26 @@ export function FirstMessageDialog({
             {anonymous ? "Your name is hidden" : "Your name is visible"}
           </span>
         </div>
-        {starter && !text && (
-          <button
-            type="button"
-            onClick={() => setText(starter)}
-            className="rounded-lg border border-white/15 px-3 py-2 text-left text-sm text-white/75 hover:bg-white/5"
-          >
-            <span className="block text-xs text-primary">Use this opener</span>
-            {starter}
-          </button>
+        {starters.length > 0 && (
+          <div role="group" aria-label="Opener ideas">
+            <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-white/55">
+              <Sparkles className="size-3.5 text-primary" /> Tap an opener, then make it yours
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {starters.map((starter) => (
+                <button
+                  key={starter}
+                  type="button"
+                  disabled={busy}
+                  aria-pressed={text === starter}
+                  onClick={() => setText(starter)}
+                  className="tap rounded-2xl border border-white/12 px-3 py-2 text-left text-[13px] leading-snug text-white/80 hover:border-primary/50 hover:bg-primary/[.06] aria-pressed:border-primary aria-pressed:text-white"
+                >
+                  {starter}
+                </button>
+              ))}
+            </div>
+          </div>
         )}
         <textarea
           aria-label="First message"
@@ -67,9 +81,9 @@ export function FirstMessageDialog({
           maxLength={1000}
           rows={4}
           placeholder="Say hello"
-          className="field-input mt-2 min-h-28 w-full resize-none rounded-2xl px-4 py-3"
+          className="field-input mt-1 min-h-28 w-full resize-none rounded-2xl px-4 py-3"
         />
-        <DialogFooter className="mt-4">
+        <DialogFooter className="mt-2">
           <button
             type="button"
             disabled={busy || !text.trim()}
