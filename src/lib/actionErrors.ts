@@ -8,12 +8,17 @@ export function actionError(result: { status: string; kind?: string; limit?: num
     result.status === "revealed" ||
     result.status === "ignored" ||
     result.status === "submitted" ||
-    result.status === "already_reported"
+    result.status === "already_reported" ||
+    result.status === "answered" ||
+    result.status === "joined" ||
+    result.status === "left" ||
+    result.status === "set"
   ) {
     return null;
   }
   if (result.status === "plan_limit") {
-    const amount = result.limit === null || result.limit === undefined ? "the plan limit" : String(result.limit);
+    const amount =
+      result.limit === null || result.limit === undefined ? "the plan limit" : String(result.limit);
     if (result.kind === "messages") {
       return {
         title: "Monthly message limit reached",
@@ -34,14 +39,19 @@ export function actionError(result: { status: string; kind?: string; limit?: num
     };
   }
   const copy: Record<string, { title: string; description: string }> = {
-    invalid_photo: { title: "Photo not accepted", description: "Choose another photo and try again." },
+    invalid_photo: {
+      title: "Photo not accepted",
+      description: "Choose another photo and try again.",
+    },
     already_named: {
       title: "Message not sent",
-      description: "Your name is already visible in this chat. Turn off Anonymous to send with your name.",
+      description:
+        "Your name is already visible in this chat. Turn off Anonymous to send with your name.",
     },
     already_anonymous: {
       title: "Message not sent",
-      description: "You are anonymous in this chat. Turn on Anonymous to send, or use Reveal me in the chat to share your name.",
+      description:
+        "You are anonymous in this chat. Turn on Anonymous to send, or use Reveal me in the chat to share your name.",
     },
     chat_unavailable: {
       title: "Chat unavailable",
@@ -67,6 +77,15 @@ export function actionError(result: { status: string; kind?: string; limit?: num
       title: "No longer available",
       description: "That post or profile has expired or been removed.",
     },
+    not_member: {
+      title: "Join the circle first",
+      description: "Only members can post in a circle.",
+    },
+    circle_limit: {
+      title: "Circle limit reached",
+      description: "You can be in 5 circles. Leave one to join another.",
+    },
+    invalid: { title: "Try again", description: "That option is not available." },
     request_pending: {
       title: "Accept the request first",
       description: "This chat is still waiting in Requests.",

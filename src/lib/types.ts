@@ -50,6 +50,8 @@ export interface Profile {
   newChatsUsedToday?: number;
   anonymousMessagesUsedToday?: number;
   searchVisible?: boolean;
+  vibe?: string;
+  vibeSetAt?: number;
   lastActive: number;
   preferences?: Preferences | null;
 }
@@ -67,6 +69,18 @@ export interface Conversation {
   outgoingRequest?: boolean;
   ignored?: boolean;
   unreadCount?: number;
+  post?: ConversationPost | null;
+}
+
+/** The board post a conversation started from. */
+export interface ConversationPost {
+  body: string;
+  hasPhoto: boolean;
+  chip: string;
+  chipLabel: string;
+  town: string;
+  mine: boolean;
+  live: boolean;
 }
 
 export interface Message {
@@ -75,4 +89,19 @@ export interface Message {
   body: string;
   createdAt: number;
   readAt?: number;
+}
+
+/** A person as the Discover modes show them. */
+export interface DiscoverPerson {
+  _id: string;
+  displayName: string;
+  dateOfBirth?: string;
+  town?: string;
+  bio?: string;
+  photo?: string;
+  verified: boolean;
+  lastActive: number;
+  vibe?: string | null;
+  interests?: { label: string; shared: boolean }[];
+  reasons?: string[];
 }

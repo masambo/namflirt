@@ -39,6 +39,8 @@ export default defineSchema({
     newChatsUsedToday: v.optional(v.number()),
     anonymousMessagesUsedToday: v.optional(v.number()),
     searchVisible: v.optional(v.boolean()),
+    vibe: v.optional(v.string()),
+    vibeSetAt: v.optional(v.number()),
     lastActive: v.number(),
   })
     .index("by_user", ["userId"])
@@ -91,10 +93,30 @@ export default defineSchema({
     expiresAt: v.number(),
     removedAt: v.optional(v.number()),
     messageCount: v.number(),
+    circle: v.optional(v.string()),
   })
     .index("by_created", ["createdAt"])
     .index("by_author", ["authorProfileId", "createdAt"])
-    .index("by_town", ["town", "createdAt"]),
+    .index("by_town", ["town", "createdAt"])
+    .index("by_circle", ["circle", "createdAt"]),
+  circleMembers: defineTable({
+    profileId: v.id("profiles"),
+    circle: v.string(),
+    joinedAt: v.number(),
+  })
+    .index("by_circle", ["circle", "joinedAt"])
+    .index("by_profile", ["profileId"])
+    .index("by_pair", ["profileId", "circle"]),
+  questionAnswers: defineTable({
+    profileId: v.id("profiles"),
+    day: v.string(),
+    town: v.string(),
+    body: v.string(),
+    createdAt: v.number(),
+    removedAt: v.optional(v.number()),
+  })
+    .index("by_day", ["day", "createdAt"])
+    .index("by_profile_day", ["profileId", "day"]),
   blocks: defineTable({
     blockerProfileId: v.id("profiles"),
     blockedProfileId: v.id("profiles"),
@@ -148,6 +170,7 @@ export default defineSchema({
     ),
     details: v.optional(v.string()),
     postId: v.optional(v.id("posts")),
+    answerId: v.optional(v.id("questionAnswers")),
     status: v.union(v.literal("open"), v.literal("resolved"), v.literal("dismissed")),
     createdAt: v.number(),
     resolvedAt: v.optional(v.number()),

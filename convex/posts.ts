@@ -29,6 +29,7 @@ import { blockedIds, insertBlock } from "./safety";
 import { bumpToday, usedToday } from "./usage";
 import { requireViewer } from "./viewer";
 import { requestConversation } from "./conversations";
+import { isCircle } from "../shared/discover";
 
 const chip = v.union(
   v.literal("tonight"),
@@ -72,7 +73,7 @@ export async function liveNamedPosts(ctx: QueryCtx, now = Date.now()) {
   return posts.filter((post) => !post.anonymous && isLivePost(post, now));
 }
 
-async function presentPost(
+export async function presentPost(
   ctx: QueryCtx,
   post: Doc<"posts">,
   viewerId: Id<"profiles"> | null,
@@ -90,6 +91,7 @@ async function presentPost(
     audience: post.audience,
     audienceLabel: audienceLabel(post.audience),
     createdAt: post.createdAt,
+    expiresAt: post.expiresAt,
     anonymous: post.anonymous,
     isMine: mine,
     removed: Boolean(post.removedAt),
@@ -121,7 +123,7 @@ export const feed = query({
     const posts = [];
     const postersToday = new Set<string>();
     for (const post of rows.sort((a, b) => b.createdAt - a.createdAt)) {
-      if (!isLivePost(post, now)) continue;
+      if (!isLivePost(post, now) || post.circle) continue;
       const key = String(post.authorProfileId);
       if (!authors.has(key)) authors.set(key, await ctx.db.get(post.authorProfileId));
       const author = authors.get(key) ?? null;
@@ -173,6 +175,7 @@ const postFields = {
   chip: v.optional(chip),
   audience,
   anonymous: v.boolean(),
+  circle: v.optional(v.string()),
 };
 
 async function publishPost(
@@ -183,6 +186,7 @@ async function publishPost(
     chip?: Doc<"posts">["chip"];
     audience: Doc<"posts">["audience"];
     anonymous: boolean;
+    circle?: string;
   },
   photoId?: Id<"_storage">,
 ) {
@@ -194,6 +198,15 @@ async function publishPost(
   const body = args.body.trim().slice(0, 280);
   if (!body && !photoId) return { status: "empty" as const };
   if (containsPhoneNumber(body)) return { status: "phone" as const };
+  if (args.circle !== undefined) {
+    // Circle posts are named: the circle is about who you are.
+    if (!isCircle(args.circle) || args.anonymous) return { status: "not_found" as const };
+    const member = await ctx.db
+      .query("circleMembers")
+      .withIndex("by_pair", (q) => q.eq("profileId", viewer._id).eq("circle", args.circle!))
+      .unique();
+    if (!member) return { status: "not_member" as const };
+  }
   const limits = boardLimits(normalizePlan(viewer.plan), viewer._creationTime);
   if (!withinLimit(usedToday(viewer, "postsUsedToday"), limits.postsPerDay)) {
     return { status: "plan_limit" as const, kind: "posts" as const, limit: limits.postsPerDay };
@@ -217,6 +230,7 @@ async function publishPost(
     photoId,
     audience: args.audience,
     anonymous: args.anonymous,
+    circle: args.circle,
     createdAt,
     expiresAt: createdAt + POST_TTL_MS,
     messageCount: 0,

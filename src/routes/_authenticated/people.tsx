@@ -1,6 +1,19 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
-import { BadgeCheck, MessageCircle, Search, SlidersHorizontal } from "lucide-react";
+import {
+  BadgeCheck,
+  CircleDot,
+  MessageCircle,
+  MessageCircleQuestion,
+  Search,
+  SlidersHorizontal,
+  Sparkles,
+  Sun,
+} from "lucide-react";
+import { CirclesMode } from "@/components/discover/CirclesMode";
+import { PicksMode } from "@/components/discover/PicksMode";
+import { QuestionMode } from "@/components/discover/QuestionMode";
+import { VibesMode } from "@/components/discover/VibesMode";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { FirstMessageDialog } from "@/components/FirstMessageDialog";
@@ -10,8 +23,68 @@ import { actionError } from "@/lib/actionErrors";
 import { isOnline, presenceLabel } from "@/lib/presence";
 import { GENDERS, LANGUAGES, calcAge } from "@/lib/constants";
 import { NAMIBIAN_TOWNS, POST_CHIPS, canonicalTown, type PostChip } from "../../../shared/board";
+import { openersFor } from "../../../shared/connect";
 
-export const Route = createFileRoute("/_authenticated/people")({ component: People });
+const MODES = [
+  { id: "picks", label: "For you", Icon: Sparkles },
+  { id: "vibes", label: "Vibes", Icon: Sun },
+  { id: "question", label: "Question", Icon: MessageCircleQuestion },
+  { id: "circles", label: "Circles", Icon: CircleDot },
+  { id: "search", label: "Search", Icon: Search },
+] as const;
+
+type Mode = (typeof MODES)[number]["id"];
+
+interface DiscoverSearch {
+  mode?: Mode;
+  circle?: string;
+}
+
+export const Route = createFileRoute("/_authenticated/people")({
+  component: People,
+  validateSearch: (search: Record<string, unknown>): DiscoverSearch => ({
+    mode: MODES.some((item) => item.id === search.mode) ? (search.mode as Mode) : undefined,
+    circle: typeof search.circle === "string" ? search.circle.slice(0, 40) : undefined,
+  }),
+});
+
+/** Discover: several ways to find people, each with its own reason to look. */
+function People() {
+  const { mode = "picks", circle } = Route.useSearch();
+  const navigate = useNavigate({ from: "/people" });
+  const go = (next: Mode) => void navigate({ search: { mode: next } });
+  return (
+    <main className="page-enter app-page page-width max-w-4xl">
+      <h1 className="sr-only">Discover people</h1>
+      <nav
+        aria-label="Ways to discover"
+        className="my-3 grid grid-cols-5 gap-1 rounded-2xl border border-white/8 bg-white/[.025] p-1 md:my-5"
+      >
+        {MODES.map(({ id, label, Icon }) => (
+          <button
+            key={id}
+            type="button"
+            aria-current={mode === id ? "page" : undefined}
+            onClick={() => go(id)}
+            className={`tap flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] font-semibold transition sm:flex-row sm:gap-1.5 sm:text-sm ${
+              mode === id
+                ? "bg-primary text-white shadow-[0_6px_18px_rgba(255,79,135,.25)]"
+                : "text-white/60 hover:bg-white/5 hover:text-white"
+            }`}
+          >
+            <Icon className="size-[18px] shrink-0" strokeWidth={mode === id ? 2.4 : 1.9} />
+            <span className="truncate">{label}</span>
+          </button>
+        ))}
+      </nav>
+      {mode === "picks" && <PicksMode onExplore={go} />}
+      {mode === "vibes" && <VibesMode />}
+      {mode === "question" && <QuestionMode />}
+      {mode === "circles" && <CirclesMode circle={circle} />}
+      {mode === "search" && <SearchMode />}
+    </main>
+  );
+}
 
 interface Person {
   lastActive: number;
@@ -23,7 +96,14 @@ interface Person {
   photo?: string;
   verified: boolean;
   interests?: { label: string; shared: boolean }[];
-  livePost: { id: string; town: string; chipLabel: string; body: string; expiresAt: number } | null;
+  livePost: {
+    id: string;
+    town: string;
+    chip: string;
+    chipLabel: string;
+    body: string;
+    expiresAt: number;
+  } | null;
 }
 
 interface ActionResult {
@@ -40,7 +120,7 @@ const ages = [
   { id: "35+", label: "35+", min: 35, max: 99 },
 ] as const;
 
-function People() {
+function SearchMode() {
   const navigate = useNavigate();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [sharedOnly, setSharedOnly] = useState(false);
@@ -107,9 +187,8 @@ function People() {
   }
 
   return (
-    <main className="page-enter app-page page-width max-w-4xl">
-      <header className="py-4 md:py-6">
-        <h1 className="sr-only">People</h1>
+    <div>
+      <header className="pb-4">
         <div className="flex items-center gap-2">
           <label className="relative min-w-0 flex-1">
             <span className="sr-only">Search people</span>
@@ -336,10 +415,15 @@ function People() {
             ? `Replying to “${target.livePost.body}”`
             : "A first message lands in their requests."
         }
-        starter={
-          !target?.livePost && target?.interests?.[0]
-            ? `What got you into ${target.interests[0].label.toLowerCase()}?`
-            : undefined
+        starters={
+          target
+            ? openersFor({
+                chip: target.livePost?.chip,
+                town: target.livePost?.town ?? target.town,
+                sharedInterest: target.interests?.find((item) => item.shared)?.label,
+                interest: target.interests?.[0]?.label,
+              })
+            : []
         }
         anonymous={anonymous}
         busy={sending}
@@ -349,6 +433,6 @@ function People() {
         }}
         onSend={(text) => void send(text)}
       />
-    </main>
+    </div>
   );
 }

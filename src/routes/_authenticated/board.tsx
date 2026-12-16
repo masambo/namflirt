@@ -1,6 +1,14 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useAction, useMutation, useQuery } from "convex/react";
-import { BadgeCheck, ChevronDown, ImagePlus, SquarePen, Trash2 } from "lucide-react";
+import {
+  BadgeCheck,
+  ChevronDown,
+  ImagePlus,
+  Lightbulb,
+  Shuffle,
+  SquarePen,
+  Trash2,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { prepareBoardPhoto } from "@/lib/boardPhoto";
 import { toast } from "sonner";
@@ -20,6 +28,13 @@ import {
   type PostAudience,
   type PostChip,
 } from "../../../shared/board";
+import {
+  POST_PROMPT_COUNT,
+  openersFor,
+  postPrompt,
+  postedAgo,
+  timeLeft,
+} from "../../../shared/connect";
 
 export const Route = createFileRoute("/_authenticated/board")({ component: Board });
 
@@ -39,6 +54,8 @@ interface BoardPost {
   chipLabel: string;
   audienceLabel: string;
   createdAt: number;
+  /** Missing until the backend that sends it is deployed. */
+  expiresAt?: number;
   anonymous: boolean;
   isMine: boolean;
   messageCount?: number;
@@ -80,6 +97,11 @@ function Board() {
   const [sending, setSending] = useState(false);
   const [reportTarget, setReportTarget] = useState<string | null>(null);
   const [reporting, setReporting] = useState(false);
+  const [vibe, setVibe] = useState<PostChip | "">("");
+  const [promptIndex, setPromptIndex] = useState(() =>
+    Math.floor(Math.random() * POST_PROMPT_COUNT),
+  );
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const feed = useQuery(api.posts.feed, ready ? { town: town || undefined } : "skip") as
     { posts: BoardPost[]; postingToday: number; homeTown: string } | undefined;
   const createPost = useMutation(api.posts.create);
@@ -96,6 +118,14 @@ function Board() {
   }, [ready, viewer]);
 
   const place = town || "Namibia";
+  const vibeCounts = new Map<string, number>();
+  for (const post of feed?.posts ?? []) {
+    vibeCounts.set(post.chip, (vibeCounts.get(post.chip) ?? 0) + 1);
+  }
+  const vibes = POST_CHIPS.filter((item) => vibeCounts.has(item.value) || vibe === item.value);
+  const visiblePosts = (feed?.posts ?? []).filter((post) => !vibe || post.chip === vibe);
+  const vibeLabel = POST_CHIPS.find((item) => item.value === vibe)?.label;
+  const prompt = postPrompt(promptIndex, town || viewer?.town);
   const towns = [...NAMIBIAN_TOWNS] as string[];
   if (viewer?.town && !towns.some((item) => item.toLowerCase() === viewer.town?.toLowerCase())) {
     towns.unshift(canonicalTown(viewer.town));
@@ -243,6 +273,31 @@ function Board() {
             placeholder={photo ? "Add a caption (optional)" : "Write a post in your own words…"}
             className="field-input mt-4 min-h-24 w-full resize-none rounded-xl px-4 py-3"
           />
+          {!body.trim() && !photo && (
+            <div className="mt-2 flex items-center gap-1 rounded-xl bg-white/[.03] py-1 pl-3 pr-1">
+              <Lightbulb className="size-4 shrink-0 text-primary" aria-hidden="true" />
+              <button
+                type="button"
+                onClick={() => setBody(prompt)}
+                className="min-h-10 min-w-0 flex-1 px-1 text-left text-sm text-white/70 hover:text-white"
+              >
+                <span className="sr-only">Use this idea: </span>
+                {prompt}
+              </button>
+              <button
+                type="button"
+                onClick={() => setPromptIndex(promptIndex + 1)}
+                aria-label="Show another idea"
+                title="Another idea"
+                className="grid size-10 shrink-0 place-items-center rounded-full text-white/55 hover:bg-white/5 hover:text-white"
+              >
+                <Shuffle className="size-4" />
+              </button>
+            </div>
+          )}
+          <p className="mt-1 text-right text-[11px] text-white/35" aria-live="polite">
+            {body.length > 220 ? `${280 - body.length} left` : ""}
+          </p>
           {preview && (
             <img
               src={preview}
@@ -346,13 +401,37 @@ function Board() {
         </fieldset>
       </section>
 
-      <div className="stagger-in mt-4 space-y-3">
+      {vibes.length > 0 && (
+        <div
+          role="group"
+          aria-label="Filter posts by vibe"
+          className="-mx-1 mt-4 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]"
+        >
+          {[{ value: "" as const, label: "All" }, ...vibes].map((item) => {
+            const count = item.value ? (vibeCounts.get(item.value) ?? 0) : feed?.posts.length;
+            return (
+              <button
+                key={item.value || "all"}
+                type="button"
+                aria-pressed={vibe === item.value}
+                onClick={() => setVibe(item.value)}
+                className="tap inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-white/10 px-3 text-xs font-semibold text-white/65 aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-white"
+              >
+                {item.label}
+                <span className="opacity-70">{count}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      <div className="stagger-in mt-3 space-y-3">
         {!feed
           ? Array.from({ length: 3 }).map((_, index) => (
               <div key={index} className="h-40 animate-pulse rounded-[1.6rem] bg-white/5" />
             ))
           : null}
-        {feed?.posts.map((post) => (
+        {visiblePosts.map((post) => (
           <article
             key={post._id}
             className="rounded-2xl border border-white/10 bg-[#1a1a17] p-4 sm:p-5"
@@ -386,9 +465,14 @@ function Board() {
                 )}
                 <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-white/40">
                   {post.chip !== "general" && (
-                    <span className="rounded-full bg-primary/10 px-2 py-0.5 font-semibold text-primary">
+                    <button
+                      type="button"
+                      onClick={() => setVibe(vibe === post.chip ? "" : (post.chip as PostChip))}
+                      title={`Show ${post.chipLabel} posts`}
+                      className="rounded-full bg-primary/10 px-2 py-0.5 font-semibold text-primary hover:bg-primary/20"
+                    >
                       {post.chipLabel}
-                    </span>
+                    </button>
                   )}
                   <span>
                     {postedAgo(post.createdAt)} · {post.town}
@@ -427,16 +511,35 @@ function Board() {
             )}
             {post.isMine ? (
               <div className="mt-4 flex items-center justify-between gap-3">
-                <p className="text-xs text-white/40">
+                <p className="text-xs text-white/50">
                   {post.messageCount ?? 0}{" "}
                   {post.messageCount === 1 ? "person messaged" : "people messaged"}
+                  {post.expiresAt ? ` · ${timeLeft(post.expiresAt)}` : ""}
                 </p>
                 <button
                   type="button"
-                  onClick={() => void removePost({ postId: post._id })}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-white/45 hover:text-white"
+                  onClick={async () => {
+                    if (confirmDelete !== post._id) {
+                      setConfirmDelete(post._id);
+                      return;
+                    }
+                    setConfirmDelete(null);
+                    try {
+                      await removePost({ postId: post._id });
+                      toast.success("Post deleted.");
+                    } catch {
+                      toast.error("Post not deleted", { description: "Please try again." });
+                    }
+                  }}
+                  onBlur={() => setConfirmDelete(null)}
+                  className={`inline-flex min-h-9 items-center gap-1 rounded-full px-2 text-xs font-semibold ${
+                    confirmDelete === post._id
+                      ? "bg-red-500/15 text-red-300"
+                      : "text-white/45 hover:text-white"
+                  }`}
                 >
-                  <Trash2 className="h-3.5 w-3.5" /> Delete
+                  <Trash2 className="h-3.5 w-3.5" />
+                  {confirmDelete === post._id ? "Tap again to delete" : "Delete"}
                 </button>
               </div>
             ) : (
@@ -465,19 +568,40 @@ function Board() {
             )}
           </article>
         ))}
-        {feed && !feed.posts.length ? (
+        {feed && !visiblePosts.length ? (
           <div className="rounded-[1.6rem] border border-white/10 px-6 py-12 text-center">
-            <h2 className="text-xl font-semibold">Nothing on the board yet.</h2>
-            <p className="mt-2 text-sm text-white/40">Be the first to post in {place}.</p>
+            <h2 className="text-xl font-semibold">
+              {vibeLabel ? `No ${vibeLabel} posts right now.` : "Nothing on the board yet."}
+            </h2>
+            <p className="mt-2 text-sm text-white/55">
+              Be the first to post in {place}. It's gone in 24 hours.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                if (vibe) setChip(vibe);
+                setComposing(true);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+              className="button-ghost mt-5"
+            >
+              <SquarePen className="size-4" /> Write a post
+            </button>
           </div>
         ) : null}
       </div>
 
       <FirstMessageDialog
+        key={messagePost?._id ?? "closed"}
+        starters={messagePost ? openersFor({ chip: messagePost.chip, town: messagePost.town }) : []}
         open={Boolean(messagePost)}
         title={messageAnonymous ? "Message anonymously" : "Message"}
         description={
-          messagePost ? `This goes to ${messagePost.label} and lands in their requests.` : ""
+          messagePost
+            ? messagePost.body
+              ? `Replying to “${messagePost.body.length > 90 ? `${messagePost.body.slice(0, 90)}…` : messagePost.body}”. It lands in ${messagePost.label}'s requests.`
+              : `This goes to ${messagePost.label} and lands in their requests.`
+            : ""
         }
         anonymous={messageAnonymous}
         busy={sending}
@@ -498,12 +622,6 @@ function Board() {
       />
     </main>
   );
-}
-
-function postedAgo(createdAt: number) {
-  const minutes = Math.max(1, Math.floor((Date.now() - createdAt) / 60000));
-  if (minutes < 60) return `${minutes}m`;
-  return `${Math.floor(minutes / 60)}h`;
 }
 
 function postingLine(count: number, town: string) {

@@ -18,6 +18,8 @@ import {
 } from "@/components/ui/dialog";
 import { actionError } from "@/lib/actionErrors";
 import type { Profile } from "@/lib/types";
+import { openersFor, vibeOpeners } from "../../../shared/connect";
+import { activeVibe, vibeInfo } from "../../../shared/discover";
 
 export const Route = createFileRoute("/_authenticated/profile/$id")({ component: ProfileView });
 
@@ -53,7 +55,7 @@ function MemberProfile({ id }: { id: string }) {
   const [reportDetails, setReportDetails] = useState("");
   const [reporting, setReporting] = useState(false);
   const livePost = useQuery(api.posts.forProfile, { profileId: id }) as
-    { town: string; chipLabel: string } | null | undefined;
+    { town: string; chip: string; chipLabel: string } | null | undefined;
   const existing = useQuery(api.conversations.withProfile, { profileId: id }) as
     { conversationId: string; sendingAnonymously?: boolean } | null | undefined;
   const viewProfile = useMutation(api.profiles.viewProfile);
@@ -146,11 +148,12 @@ function MemberProfile({ id }: { id: string }) {
   }
 
   const self = viewer?._id === id;
+  const vibe = vibeInfo(activeVibe(target));
   return (
     <>
       <main className="member-profile mx-auto grid min-w-0 max-w-6xl grid-rows-[auto_minmax(0,1fr)_auto] px-3 md:px-6">
         <header className="flex items-center justify-between gap-2 py-1 md:py-2">
-          <Link to="/people" aria-label="Back to People" className="icon-button">
+          <Link to="/people" aria-label="Back to Discover" className="icon-button">
             <ArrowLeft className="size-5" />
           </Link>
           <CollectionSwitch showAbout={showAbout} setShowAbout={setShowAbout} />
@@ -174,6 +177,11 @@ function MemberProfile({ id }: { id: string }) {
         </header>
         <ProfileCollection profile={target} showAbout={showAbout} livePost={livePost} />
         <div className="flex items-center justify-end gap-2 py-2.5 md:py-4">
+          {vibe && (
+            <p className="mr-auto hidden rounded-full bg-white/[.06] px-3 py-1.5 text-xs font-semibold text-white/80 sm:block">
+              {vibe.emoji} {vibe.label} today
+            </p>
+          )}
           {self ? (
             <Link to="/edit-profile" className="button-ghost">
               Edit profile
@@ -210,6 +218,18 @@ function MemberProfile({ id }: { id: string }) {
             : `Message ${target.displayName}`
         }
         description="A first message lands in their requests."
+        starters={
+          vibe
+            ? vibeOpeners(vibe.value, target.town)
+            : openersFor({
+                chip: livePost?.chip,
+                town: livePost?.town ?? target.town,
+                sharedInterest: target.hobbies.find((hobby) =>
+                  viewer?.hobbies.some((mine) => mine.toLowerCase() === hobby.toLowerCase()),
+                ),
+                interest: target.hobbies[0],
+              })
+        }
         anonymous={messageAnonymous}
         busy={messaging}
         onAnonymousChange={setMessageAnonymous}
